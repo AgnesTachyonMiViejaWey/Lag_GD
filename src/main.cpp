@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/utils/web.hpp>
+#include <Geode/utils/async.hpp>
 #include <algorithm>
 #include <chrono>
 #include <random>
@@ -18,7 +19,7 @@ static float randRange(float a, float b) {
 
 class $modify(PingLagPlayLayer, PlayLayer) {
 	struct Fields {
-		EventListener<web::WebTask> listener;
+		async::TaskHolder<web::WebResponse> listener;
 		std::chrono::steady_clock::time_point sentAt;
 		bool inFlight = false;
 		float pingTimer = 0.f;
@@ -28,8 +29,8 @@ class $modify(PingLagPlayLayer, PlayLayer) {
 		CCLabelBMFont* label = nullptr;
 	};
 
-	bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
-		if (!PlayLayer::init(level, useReplay, dontCreateObjects)) return false;
+	bool init(GJGameLevel* level, bool dontCreateObjects) {
+		if (!PlayLayer::init(level, dontCreateObjects)) return false;
 
 		auto f = m_fields.self();
 
@@ -41,16 +42,6 @@ class $modify(PingLagPlayLayer, PlayLayer) {
 		f->label->setPosition({6.f, winSize.height - 6.f});
 		m_uiLayer->addChild(f->label, 100);
 
-		f->listener.bind([f](web::WebTask::Event* e) {
-			if (e->getValue()) {
-				auto now = std::chrono::steady_clock::now();
-				f->ping = (int)std::chrono::duration_cast<std::chrono::milliseconds>(now - f->sentAt).count();
-				f->inFlight = false;
-			} else if (e->isCancelled()) {
-				f->inFlight = false;
-			}
-		});
-
 		// primera medición de inmediato
 		f->pingTimer = 999.f;
 		return true;
@@ -61,7 +52,11 @@ class $modify(PingLagPlayLayer, PlayLayer) {
 		if (f->inFlight) return;
 		f->inFlight = true;
 		f->sentAt = std::chrono::steady_clock::now();
-		f->listener.setFilter(web::WebRequest().get("https://www.boomlings.com/"));
+		f->listener.spawn(web::WebRequest().get("https://www.boomlings.com/"), [f](web::WebResponse) {
+			auto now = std::chrono::steady_clock::now();
+			f->ping = (int)std::chrono::duration_cast<std::chrono::milliseconds>(now - f->sentAt).count();
+			f->inFlight = false;
+		});
 	}
 
 	void postUpdate(float dt) {
