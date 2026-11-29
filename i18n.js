@@ -39,7 +39,7 @@ const STRINGS = {
     needLogin: 'Inicia sesión para tradear.', noConfig: 'El login y los tradeos aún no están configurados (falta Firebase).',
     pickBoth: 'Elige la carta que das y un demon de la lista.', noCard: 'No tienes esa carta.', gone: 'Esa oferta ya no está disponible.',
     done: '¡Listo!', received: n => `Tradeo completado: recibiste ${n}`, conflict: 'Tu partida cambió en otro dispositivo; se cargó la versión de la nube.',
-    netError: 'Error de conexión con Firebase. Inténtalo otra vez.',
+    netError: c => `Error de conexión con Firebase${c ? ` (${c})` : ''}. Inténtalo otra vez.`,
   },
   en: {
     codes: 'Codes', redeemTitle: 'Redeem a code', codePh: 'Type the code', redeem: 'Redeem',
@@ -80,6 +80,6 @@ const STRINGS = {
     needLogin: 'Log in to trade.', noConfig: 'Sign-in and trades are not set up yet (Firebase is missing).',
     pickBoth: 'Pick the card you give and a demon from the list.', noCard: 'You do not own that card.', gone: 'That offer is no longer available.',
     done: 'Done!', received: n => `Trade completed: you got ${n}`, conflict: 'Your save changed on another device; the cloud version was loaded.',
-    netError: 'Could not reach Firebase. Try again.',
+    netError: c => `Could not reach Firebase${c ? ` (${c})` : ''}. Try again.`,
   },
 };

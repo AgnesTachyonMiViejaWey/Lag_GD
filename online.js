@@ -7,12 +7,14 @@ let mine = [], done = [], market = [], unsubs = [], note = null, busy = false;
 let isAdmin = false, codes = [];
 
 const say = (...msg) => { note = msg; render(); };
+// código de Firebase más el paso que falló, para poder diagnosticar
+const fail = (step, e) => { console.error(step, e); say('netError', `${step}: ${e.code || e.message}`); };
 const userRef = () => fb.doc(db, 'users', user.uid);
 // Todas las escrituras van en fila para que no se pisen entre sí
 const enqueue = job => (queue = queue.then(job).catch(e => {
-  console.error(e);
   const known = ['noCard', 'gone', 'conflict', 'noCode', 'usedUp', 'already', 'exists'];
-  say(known.includes(e.message) ? e.message : 'netError');
+  if (known.includes(e.message)) say(e.message);
+  else fail('save', e);
 }));
 
 function adopt(data) {
@@ -137,7 +139,9 @@ function render() {
   $('#import').disabled = Boolean(user);
   $('#tradebox').hidden = !user;
   $('#tradehint').textContent = !window.FIREBASE_CONFIG ? t('noConfig') : user ? '' : t('needLogin');
-  $('#trademsg').textContent = $('#codemsg').textContent = note ? t(...note) : '';
+  const text = note ? t(...note) : '', broken = note?.[0] === 'netError';
+  $('#neterr').textContent = broken ? text : '';
+  $('#trademsg').textContent = $('#codemsg').textContent = broken ? '' : text;
   $('#codebox').hidden = !user;
   $('#codehint').textContent = !window.FIREBASE_CONFIG ? t('noConfig') : user ? '' : t('codeLogin');
   $('#adminbox').hidden = !isAdmin;
@@ -227,9 +231,9 @@ async function checkAdmin(u) {
     unsubs.push(fb.onSnapshot(fb.collection(db, 'codes'), snap => {
       codes = snap.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => b.created - a.created);
       render();
-    }, e => console.error(e)));
+    }, e => fail('codes', e)));
     render();
-  } catch (e) { console.warn(e); }
+  } catch (e) { fail('admin', e); }
 }
 
 function watch() {
@@ -237,7 +241,7 @@ function watch() {
   const sub = (filters, set) => fb.onSnapshot(fb.query(trades, ...filters), snap => {
     set(snap.docs.map(d => ({ ...d.data(), id: d.id })));
     render(); collect();
-  }, e => { console.error(e); say('netError'); });
+  }, e => fail('trades', e));
   const is = (k, v) => fb.where(k, '==', v);
   unsubs = [
     sub([is('status', 'open'), fb.limit(100)], v => market = v),
@@ -275,7 +279,7 @@ async function onUser(u) {
     if (migrated) setPref(KEY, JSON.stringify({ ...fresh(), coins: 0, packs: 0, daily: today(), moved: true }));
     user = u; online.save = scheduleSave;
     adopt(data); watch(); checkAdmin(u);
-  } catch (e) { console.error(e); say('netError'); }
+  } catch (e) { fail('profile', e); }
 }
 
 const ERRORS = {
@@ -285,10 +289,10 @@ const ERRORS = {
   'auth/wrong-password': 'badLogin', 'auth/user-not-found': 'badLogin',
 };
 function wireAuth(a) {
-  const msg = key => { $('#authmsg').textContent = key ? t(key) : ''; };
+  const msg = (key, code) => { $('#authmsg').textContent = key ? t(key, code) : ''; };
   const run = async job => {
     msg();
-    try { await job(); } catch (e) { console.warn(e.code || e); msg(ERRORS[e.code] || 'netError'); }
+    try { await job(); } catch (e) { console.warn(e.code || e); msg(ERRORS[e.code] || 'netError', e.code || e.message); }
   };
   const email = () => $('#email').value.trim();
   $('#google').onclick = () => run(() => a.signInWithPopup(auth, new a.GoogleAuthProvider()));
@@ -319,7 +323,7 @@ online.render = () => { render(); collect(); };
 $('#auth').onclick = async () => {
   if (!user) { $('#authbox').hidden = !$('#authbox').hidden; return; }
   try { clearTimeout(timer); await enqueue(push); await auth.signOut(); }
-  catch (e) { console.error(e); say('netError'); }
+  catch (e) { fail('logout', e); }
 };
 $('#authbox').onsubmit = e => e.preventDefault();
 render();
@@ -335,5 +339,5 @@ if (window.FIREBASE_CONFIG) {
     a.onAuthStateChanged(auth, onUser);
     document.addEventListener('visibilitychange', () => { if (document.hidden) enqueue(push); });
     render();
-  } catch (e) { console.error(e); say('netError'); }
+  } catch (e) { fail('init', e); }
 }
