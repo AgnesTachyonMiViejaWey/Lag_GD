@@ -4,6 +4,37 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+    // Para ser administrador: crea a mano admins/{tuID} en la consola de Firebase
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /codes/{code} {
+      function isAdmin() {
+        return request.auth != null
+          && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      }
+      allow get: if request.auth != null;
+      allow list, delete: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.uses == 0
+        && request.resource.data.packs is int && request.resource.data.packs > 0
+        && request.resource.data.maxUses is int && request.resource.data.maxUses > 0;
+      // canjear: solo suma 1 uso, una vez por cuenta y sin pasar el máximo
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uses'])
+        && request.resource.data.uses == resource.data.uses + 1
+        && request.resource.data.uses <= resource.data.maxUses
+        && !exists(/databases/$(database)/documents/codes/$(code)/uses/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/codes/$(code)/uses/$(request.auth.uid));
+
+      match /uses/{uid} {
+        allow get: if request.auth != null && request.auth.uid == uid;
+        allow create: if request.auth != null && request.auth.uid == uid
+          && getAfter(/databases/$(database)/documents/codes/$(code)).data.uses
+             == get(/databases/$(database)/documents/codes/$(code)).data.uses + 1;
+      }
+    }
     match /trades/{id} {
       allow read: if request.auth != null;
       allow create: if request.auth != null

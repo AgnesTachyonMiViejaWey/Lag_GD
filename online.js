@@ -1,16 +1,18 @@
-// Login con Google, partida en la nube y tradeos (Firebase).
+// Login (Google o correo), partida en la nube y tradeos (Firebase).
 // Comparte las variables globales de app.js.
 const CDN = 'https://www.gstatic.com/firebasejs/10.12.2';
 let user = null, fb = null, db = null, auth = null;
 let rev = 0, dirty = false, timer = 0, queue = Promise.resolve();
 let mine = [], done = [], market = [], unsubs = [], note = null, busy = false;
+let isAdmin = false, codes = [];
 
 const say = (...msg) => { note = msg; render(); };
 const userRef = () => fb.doc(db, 'users', user.uid);
 // Todas las escrituras van en fila para que no se pisen entre sí
 const enqueue = job => (queue = queue.then(job).catch(e => {
   console.error(e);
-  say(['noCard', 'gone', 'conflict'].includes(e.message) ? e.message : 'netError');
+  const known = ['noCard', 'gone', 'conflict', 'noCode', 'usedUp', 'already', 'exists'];
+  say(known.includes(e.message) ? e.message : 'netError');
 }));
 
 function adopt(data) {
@@ -78,7 +80,7 @@ async function swap(tradeRef, plan) {
 function act(job, message = ['done']) {
   if (busy || !user) return;
   busy = true; note = null; render();
-  enqueue(async () => { await job(); say(...message); }).finally(() => { busy = false; render(); });
+  enqueue(async () => { await job(); say(...(typeof message === 'function' ? message() : message)); }).finally(() => { busy = false; render(); });
 }
 
 const name = id => { const l = byId.get(id); return l ? `${l.name} (#${l.position})` : '?'; };
@@ -127,13 +129,21 @@ function list(box, items) {
 let namesFor = null;
 function render() {
   const ready = Boolean(fb);
-  $('#auth').hidden = !ready;
+  for (const id of ['google', 'signin', 'signup', 'reset']) $('#' + id).disabled = !ready;
+  $('#authnote').textContent = window.FIREBASE_CONFIG ? '' : t('noConfig');
+  if (user) $('#authbox').hidden = true;
   $('#auth').textContent = t(user ? 'logout' : 'login');
   $('#who').textContent = user?.displayName || '';
   $('#import').disabled = Boolean(user);
   $('#tradebox').hidden = !user;
   $('#tradehint').textContent = !window.FIREBASE_CONFIG ? t('noConfig') : user ? '' : t('needLogin');
-  $('#trademsg').textContent = note ? t(...note) : '';
+  $('#trademsg').textContent = $('#codemsg').textContent = note ? t(...note) : '';
+  $('#codebox').hidden = !user;
+  $('#codehint').textContent = !window.FIREBASE_CONFIG ? t('noConfig') : user ? '' : t('codeLogin');
+  $('#adminbox').hidden = !isAdmin;
+  $('#redeem').disabled = $('#create').disabled = busy;
+  $('#myid').textContent = user ? t('myId', user.uid) : '';
+  $('#codelist').replaceChildren(...codes.map(c => row(c, t('codeLine', c.id, c.packs, c.uses, c.maxUses), 'delete', removeCode)));
   if (!user) return;
   if (namesFor !== levels) {
     namesFor = levels;
@@ -150,6 +160,76 @@ function render() {
   list('#mytrades', mine.filter(known).map(o => row(o, t('youLine', name(o.give), name(o.want)), 'cancel', cancel)));
   list('#market', market.filter(o => known(o) && o.owner !== user.uid)
     .map(o => row(o, t('offerLine', o.ownerName, name(o.give), name(o.want)), 'accept', accept, !state.cards[o.want])));
+}
+
+/* ---------- Códigos de sobres ---------- */
+const readCode = input => $(input).value.trim().toUpperCase();
+const validCode = c => /^[A-Z0-9-]{3,24}$/.test(c);
+
+function redeem() {
+  const code = readCode('#code');
+  if (!validCode(code)) return say('badFormat');
+  let got = 0;
+  act(async () => {
+    await push();
+    const ref = userRef(), codeRef = fb.doc(db, 'codes', code), useRef = fb.doc(db, 'codes', code, 'uses', user.uid);
+    let remote;
+    await fb.runTransaction(db, async tx => {
+      remote = null;
+      const me = (await tx.get(ref)).data();
+      const data = (await tx.get(codeRef)).data();
+      const used = (await tx.get(useRef)).exists();
+      if (!me || me.rev !== rev) { remote = me; return; }
+      if (!data) throw new Error('noCode');
+      if (used) throw new Error('already');
+      if (data.uses >= data.maxUses) throw new Error('usedUp');
+      got = data.packs;
+      tx.set(useRef, { at: Date.now() });
+      tx.update(codeRef, { uses: data.uses + 1 });
+      tx.set(ref, { ...me, packs: (me.packs || 0) + got, rev: rev + 1 });
+    });
+    if (remote) { adopt(remote); throw new Error('conflict'); }
+    rev++;
+    accrue();
+    state.packs += got;
+    // guardar de nuevo para incluir los sobres ganados por tiempo
+    $('#code').value = '';
+    scheduleSave(); header();
+  }, () => ['redeemed', got]);
+}
+
+function randomCode() {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from(crypto.getRandomValues(new Uint8Array(10)), n => abc[n % abc.length]).join('');
+}
+function createCode() {
+  const code = readCode('#newcode') || randomCode();
+  const packs = Number($('#newpacks').value), maxUses = Number($('#newuses').value);
+  if (!validCode(code)) return say('badFormat');
+  const inRange = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
+  if (!inRange(packs, 1000) || !inRange(maxUses, 100000)) return say('badNumbers');
+  act(async () => {
+    const ref = fb.doc(db, 'codes', code);
+    await fb.runTransaction(db, async tx => {
+      if ((await tx.get(ref)).exists()) throw new Error('exists');
+      tx.set(ref, { packs, maxUses, uses: 0, created: Date.now() });
+    });
+    $('#newcode').value = '';
+  }, ['created', code]);
+}
+const removeCode = c => act(() => fb.deleteDoc(fb.doc(db, 'codes', c.id)));
+
+async function checkAdmin(u) {
+  try {
+    const found = await fb.runTransaction(db, async tx => (await tx.get(fb.doc(db, 'admins', u.uid))).exists());
+    if (!found || user !== u) return;
+    isAdmin = true;
+    unsubs.push(fb.onSnapshot(fb.collection(db, 'codes'), snap => {
+      codes = snap.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => b.created - a.created);
+      render();
+    }, e => console.error(e)));
+    render();
+  } catch (e) { console.warn(e); }
 }
 
 function watch() {
@@ -169,6 +249,7 @@ function watch() {
 async function onUser(u) {
   unsubs.forEach(f => f()); unsubs = []; mine = []; done = []; market = [];
   clearTimeout(timer); online.save = null; user = null; note = null;
+  isAdmin = false; codes = [];
   if (!u) {
     // volver a la partida de invitado
     let guest = null;
@@ -183,31 +264,74 @@ async function onUser(u) {
       const snap = await tx.get(ref);
       migrated = !snap.exists();
       if (!migrated) return snap.data();
-      const first = { ...state, rev: 1 };
+      // si la partida de invitado ya pasó a otra cuenta, la nueva empieza de cero
+      let moved = false;
+      try { moved = JSON.parse(pref(KEY)).moved; } catch {}
+      const first = { ...(moved ? fresh() : state), rev: 1 };
       tx.set(ref, first);
       return first;
     });
     // la partida de invitado pasa a la cuenta, así no se duplica en otra
-    if (migrated) setPref(KEY, JSON.stringify({ ...fresh(), coins: 0, daily: today() }));
+    if (migrated) setPref(KEY, JSON.stringify({ ...fresh(), coins: 0, packs: 0, daily: today(), moved: true }));
     user = u; online.save = scheduleSave;
-    adopt(data); watch();
+    adopt(data); watch(); checkAdmin(u);
   } catch (e) { console.error(e); say('netError'); }
 }
 
+const ERRORS = {
+  'auth/invalid-email': 'needEmail', 'auth/missing-email': 'needEmail',
+  'auth/weak-password': 'needPass', 'auth/missing-password': 'needPass',
+  'auth/email-already-in-use': 'emailUsed', 'auth/invalid-credential': 'badLogin',
+  'auth/wrong-password': 'badLogin', 'auth/user-not-found': 'badLogin',
+};
+function wireAuth(a) {
+  const msg = key => { $('#authmsg').textContent = key ? t(key) : ''; };
+  const run = async job => {
+    msg();
+    try { await job(); } catch (e) { console.warn(e.code || e); msg(ERRORS[e.code] || 'netError'); }
+  };
+  const email = () => $('#email').value.trim();
+  $('#google').onclick = () => run(() => a.signInWithPopup(auth, new a.GoogleAuthProvider()));
+  $('#authbox').onsubmit = e => {
+    e.preventDefault();
+    run(async () => {
+      await a.signInWithEmailAndPassword(auth, email(), $('#pass').value);
+      $('#pass').value = '';
+    });
+  };
+  $('#signup').onclick = () => run(async () => {
+    const username = $('#username').value.trim();
+    if (username.length < 3) return msg('needName');
+    const { user: created } = await a.createUserWithEmailAndPassword(auth, email(), $('#pass').value);
+    await a.updateProfile(created, { displayName: username });
+    $('#pass').value = '';
+    render();
+  });
+  $('#reset').onclick = () => run(async () => {
+    if (!email()) return msg('needEmail');
+    await a.sendPasswordResetEmail(auth, email());
+    msg('resetSent');
+  });
+}
+
 online.render = () => { render(); collect(); };
+// El botón de arriba abre el formulario o cierra la sesión
+$('#auth').onclick = async () => {
+  if (!user) { $('#authbox').hidden = !$('#authbox').hidden; return; }
+  try { clearTimeout(timer); await enqueue(push); await auth.signOut(); }
+  catch (e) { console.error(e); say('netError'); }
+};
+$('#authbox').onsubmit = e => e.preventDefault();
 render();
 if (window.FIREBASE_CONFIG) {
   try {
     const [app, a, store] = await Promise.all(['app', 'auth', 'firestore'].map(m => import(`${CDN}/firebase-${m}.js`)));
     const instance = app.initializeApp(window.FIREBASE_CONFIG);
     auth = a.getAuth(instance); db = store.getFirestore(instance); fb = store;
-    $('#auth').onclick = async () => {
-      try {
-        if (!user) await a.signInWithPopup(auth, new a.GoogleAuthProvider());
-        else { clearTimeout(timer); await enqueue(push); await a.signOut(auth); }
-      } catch (e) { console.error(e); say('netError'); }
-    };
+    wireAuth(a);
     $('#offer').onclick = offer;
+    $('#redeem').onclick = redeem;
+    $('#create').onclick = createCode;
     a.onAuthStateChanged(auth, onUser);
     document.addEventListener('visibilitychange', () => { if (document.hidden) enqueue(push); });
     render();

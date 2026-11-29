@@ -30,18 +30,37 @@ function showStatus() {
 }
 let levels = [], byId = new Map(), pools = [], shown = 60;
 
-const fresh = () => ({ coins: 1000, cards: {}, pity: 0, daily: '' });
+const FREE_START = 10;           // sobres gratis al empezar
+const FREE_EVERY = 10 * 60000;   // luego, 1 cada 10 minutos
+const FREE_CAP = 20;             // máximo acumulado
+const fresh = () => ({ coins: 1000, cards: {}, pity: 0, daily: '', packs: FREE_START, packAt: Date.now() });
 function clean(s) {
   if (!s || !Number.isFinite(s.coins) || typeof s.cards !== 'object' || !s.cards) return null;
   const cards = {};
   for (const [id, n] of Object.entries(s.cards)) if (Number.isInteger(n) && n > 0) cards[id] = n;
-  return { coins: Math.max(0, Math.floor(s.coins)), cards, pity: Number(s.pity) || 0, daily: String(s.daily || '') };
+  // las partidas anteriores no tenían sobres gratis: reciben los iniciales
+  const packs = Number.isInteger(s.packs) ? Math.max(s.packs, 0) : FREE_START;
+  const packAt = Number.isFinite(s.packAt) ? Math.min(s.packAt, Date.now()) : Date.now();
+  return { coins: Math.max(0, Math.floor(s.coins)), cards, pity: Number(s.pity) || 0, daily: String(s.daily || ''), packs, packAt };
 }
 let state = fresh();
 try { state = clean(JSON.parse(localStorage.getItem(KEY))) || state; } catch {}
+// Suma los sobres ganados con el tiempo (también con el juego cerrado)
+function accrue() {
+  const now = Date.now();
+  const n = Math.floor((now - state.packAt) / FREE_EVERY);
+  if (n > 0) {
+    if (state.packs < FREE_CAP) state.packs = Math.min(FREE_CAP, state.packs + n);
+    state.packAt += n * FREE_EVERY;
+  }
+  if (state.packs >= FREE_CAP) state.packAt = now; // lleno: el reloj no corre
+}
+function movedGuest() {
+  try { return Boolean(JSON.parse(pref(KEY)).moved); } catch { return false; }
+}
 function save() {
   if (online.save) online.save();
-  else setPref(KEY, JSON.stringify(state));
+  else setPref(KEY, JSON.stringify({ ...state, moved: movedGuest() }));
   header();
 }
 
@@ -127,9 +146,11 @@ function roll(minRarity = 0) {
   const pool = pools[pick.i];
   return pool[Math.floor(Math.random() * pool.length)];
 }
-function pull(n, cost) {
-  if (!levels.length || state.coins < cost) return;
-  state.coins -= cost;
+function pull(n, cost, free = false) {
+  accrue();
+  if (!levels.length || (free ? n < 1 || state.packs < n : state.coins < cost)) return;
+  if (free) state.packs -= n;
+  else state.coins -= cost;
   const out = [];
   for (let k = 0; k < n; k++) {
     let min = 0;
@@ -154,7 +175,18 @@ function showPull() {
   }));
 }
 const today = () => new Date().toLocaleDateString('sv');
+function freeButtons() {
+  accrue();
+  const n = Math.min(state.packs, 10);
+  $('#free1').disabled = $('#freeall').disabled = !levels.length || !n;
+  $('#free1').textContent = t('free1');
+  $('#freeall').textContent = t('freeAll', n);
+  const s = Math.max(0, Math.ceil((state.packAt + FREE_EVERY - Date.now()) / 1000));
+  const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  $('#freeinfo').textContent = state.packs >= FREE_CAP ? t('freeFull', FREE_CAP) : t('freeInfo', state.packs, clock);
+}
 function header() {
+  freeButtons();
   $('#coins').textContent = t('coins', state.coins);
   $('#pull1').disabled = !levels.length || state.coins < 100;
   $('#pull10').disabled = !levels.length || state.coins < 900;
@@ -269,6 +301,9 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== b.dataset.tab);
   if (b.dataset.tab !== 'games' && game && !game.over) { game = null; draw('start'); }
 });
+$('#free1').onclick = () => pull(1, 0, true);
+$('#freeall').onclick = () => { accrue(); pull(Math.min(state.packs, 10), 0, true); };
+setInterval(freeButtons, 1000);
 $('#pull1').onclick = () => pull(1, 100);
 $('#pull10').onclick = () => pull(10, 900);
 $('#daily').onclick = () => { if (state.daily < today()) { state.daily = today(); state.coins += 300; save(); } };
@@ -308,6 +343,6 @@ $('#theme').onclick = () => {
 };
 lightQuery.addEventListener('change', () => { themeLabel(); draw(); });
 
-translate(); refresh();
+translate(); setPref(KEY, JSON.stringify({ ...state, moved: movedGuest() })); refresh();
 setInterval(refresh, REFRESH_MS);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); header(); } });

@@ -13,16 +13,31 @@
   <div id="coins" aria-live="polite"></div>
 </header>
 <div class="prefs"><span id="who"></span><button id="auth" type="button"></button><button id="lang" type="button"></button><button id="theme" type="button"></button></div>
+<form id="authbox" hidden>
+  <p id="authnote" class="muted"></p>
+  <button type="button" id="google" class="wide" data-i="google"></button>
+  <input id="email" type="email" class="wide" autocomplete="email" data-ph="email">
+  <input id="pass" type="password" class="wide" autocomplete="current-password" minlength="6" data-ph="password">
+  <input id="username" class="wide" maxlength="20" autocomplete="username" data-ph="username">
+  <div class="row"><button type="submit" id="signin" class="big" data-i="signin"></button><button type="button" id="signup" data-i="signup"></button></div>
+  <button type="button" id="reset" class="wide" data-i="reset"></button>
+  <p id="authmsg" aria-live="polite"></p>
+</form>
 <p id="status"></p>
 <nav>
   <button data-tab="shop" class="on" data-i="shop">Sobres</button>
   <button data-tab="album" data-i="album">Álbum</button>
   <button data-tab="games" data-i="games">Minijuegos</button>
   <button data-tab="trades" data-i="trades">Tradeos</button>
+  <button data-tab="codes" data-i="codes">Códigos</button>
 </nav>
 
 <main>
   <section id="shop">
+    <article>
+      <p id="freeinfo"></p>
+      <div class="row"><button class="big" id="free1" disabled></button><button class="big" id="freeall" disabled></button></div>
+    </article>
     <div class="row">
       <button class="big" id="pull1" data-i="pull1" disabled>Abrir 1 · 100</button>
       <button class="big" id="pull10" data-i="pull10" disabled>Abrir 10 · 900</button>
@@ -76,6 +91,27 @@
       <h2 data-i="market"></h2><div id="market"></div>
     </div>
     <p id="trademsg" aria-live="polite"></p>
+  </section>
+
+  <section id="codes" hidden>
+    <p id="codehint" class="muted"></p>
+    <div id="codebox" hidden>
+      <article>
+        <h2 data-i="redeemTitle"></h2>
+        <input id="code" class="wide" maxlength="24" autocomplete="off" data-ph="codePh">
+        <button id="redeem" class="wide big" data-i="redeem"></button>
+      </article>
+      <article id="adminbox" hidden>
+        <h2 data-i="adminTitle"></h2>
+        <input id="newcode" class="wide" maxlength="24" autocomplete="off" data-ph="newCodePh">
+        <label><span data-i="packsEach"></span><input id="newpacks" class="wide" type="number" min="1" max="1000" value="10"></label>
+        <label><span data-i="maxUses"></span><input id="newuses" class="wide" type="number" min="1" max="100000" value="1"></label>
+        <button id="create" class="wide big" data-i="create"></button>
+        <div id="codelist"></div>
+      </article>
+      <p class="muted" id="myid"></p>
+    </div>
+    <p id="codemsg" aria-live="polite"></p>
   </section>
 </main>
 <footer><span data-i="data"></span> <a href="https://aredl.net">All Rated Extreme Demons List</a>. <span data-i="fan"></span></footer>
