@@ -41,7 +41,8 @@ puede hacer trampa. Para evitarlo haría falta lógica en un servidor.
 ## Rarezas
 | Rareza | Posición | Probabilidad |
 |---|---|---|
-| Mítica | 1–10 | 0.7% |
+| Top 1 | 1 | 0.1% |
+| Mítica | 2–10 | 0.6% |
 | Legendaria | 11–50 | 3.3% |
 | Épica | 51–150 | 10% |
 | Rara | 151–500 | 26% |

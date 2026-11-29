@@ -3,12 +3,16 @@
 const CDN = 'https://www.gstatic.com/firebasejs/10.12.2';
 let user = null, fb = null, db = null, auth = null;
 let rev = 0, dirty = false, timer = 0, queue = Promise.resolve();
-let mine = [], done = [], market = [], unsubs = [], note = null, busy = false;
+let mine = [], done = [], market = [], unsubs = [], busy = false;
 let isAdmin = false, codes = [];
 
-const say = (...msg) => { note = msg; render(); };
+const say = (...msg) => toast(...msg);
 // código de Firebase más el paso que falló, para poder diagnosticar
-const fail = (step, e) => { console.error(step, e); say('netError', `${step}: ${e.code || e.message}`); };
+const fail = (step, e) => {
+  console.error(step, e);
+  if (e.code === 'permission-denied') say('denied');
+  else say('netError', `${step}: ${e.code || e.message}`);
+};
 const userRef = () => fb.doc(db, 'users', user.uid);
 // Todas las escrituras van en fila para que no se pisen entre sí
 const enqueue = job => (queue = queue.then(job).catch(e => {
@@ -81,7 +85,7 @@ async function swap(tradeRef, plan) {
 }
 function act(job, message = ['done']) {
   if (busy || !user) return;
-  busy = true; note = null; render();
+  busy = true; render();
   enqueue(async () => { await job(); say(...(typeof message === 'function' ? message() : message)); }).finally(() => { busy = false; render(); });
 }
 
@@ -139,15 +143,12 @@ function render() {
   $('#import').disabled = Boolean(user);
   $('#tradebox').hidden = !user;
   $('#tradehint').textContent = !window.FIREBASE_CONFIG ? t('noConfig') : user ? '' : t('needLogin');
-  const text = note ? t(...note) : '', broken = note?.[0] === 'netError';
-  $('#neterr').textContent = broken ? text : '';
-  $('#trademsg').textContent = $('#codemsg').textContent = broken ? '' : text;
   $('#codebox').hidden = !user;
   $('#codehint').textContent = !window.FIREBASE_CONFIG ? t('noConfig') : user ? '' : t('codeLogin');
   $('#adminbox').hidden = !isAdmin;
   $('#redeem').disabled = $('#create').disabled = busy;
   $('#myid').textContent = user ? t('myId', user.uid) : '';
-  $('#codelist').replaceChildren(...codes.map(c => row(c, t('codeLine', c.id, c.packs, c.uses, c.maxUses), 'delete', removeCode)));
+  $('#codelist').replaceChildren(...codes.map(ticket));
   if (!user) return;
   if (namesFor !== levels) {
     namesFor = levels;
@@ -221,7 +222,16 @@ function createCode() {
     $('#newcode').value = '';
   }, ['created', code]);
 }
-const removeCode = c => act(() => fb.deleteDoc(fb.doc(db, 'codes', c.id)));
+const removeCode = c => act(() => fb.deleteDoc(fb.doc(db, 'codes', c.id)), ['deleted']);
+function ticket(c) {
+  const box = row(c, t('codeLine', c.id, c.packs, c.uses, c.maxUses), 'delete', removeCode);
+  box.className = 'ticket';
+  const copy = el('button', 'wide', t('copy'));
+  copy.type = 'button';
+  copy.onclick = () => navigator.clipboard.writeText(c.id).then(() => say('copied', c.id), () => say('netError', 'clipboard'));
+  box.append(copy);
+  return box;
+}
 
 async function checkAdmin(u) {
   try {
@@ -252,7 +262,7 @@ function watch() {
 
 async function onUser(u) {
   unsubs.forEach(f => f()); unsubs = []; mine = []; done = []; market = [];
-  clearTimeout(timer); online.save = null; user = null; note = null;
+  clearTimeout(timer); online.save = null; user = null;
   isAdmin = false; codes = [];
   if (!u) {
     // volver a la partida de invitado
@@ -289,7 +299,7 @@ const ERRORS = {
   'auth/wrong-password': 'badLogin', 'auth/user-not-found': 'badLogin',
 };
 function wireAuth(a) {
-  const msg = (key, code) => { $('#authmsg').textContent = key ? t(key, code) : ''; };
+  const msg = (key, code) => { if (key) say(key, code); };
   const run = async job => {
     msg();
     try { await job(); } catch (e) { console.warn(e.code || e); msg(ERRORS[e.code] || 'netError', e.code || e.message); }

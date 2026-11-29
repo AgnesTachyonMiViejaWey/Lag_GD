@@ -1,6 +1,6 @@
 'use strict';
 const API = 'https://api.aredl.net/v2/api/aredl/levels';
-const THUMBS = 'https://raw.githubusercontent.com/All-Rated-Extreme-Demon-List/Thumbnails/main/levels/cards';
+const THUMBS = 'https://raw.githubusercontent.com/All-Rated-Extreme-Demon-List/Thumbnails/main/levels/full';
 const REFRESH_MS = 30 * 60 * 1000;
 const KEY = 'demon-gacha-v1';
 // max = última posición de la lista incluida en la rareza
@@ -9,7 +9,8 @@ const RARITIES = [
   { max: 500,      chance: 26, dup: 20 },
   { max: 150,      chance: 10, dup: 50 },
   { max: 50,       chance: 3.3, dup: 150 },
-  { max: 10,       chance: 0.7, dup: 500 },
+  { max: 10,       chance: 0.6, dup: 500 },
+  { max: 1,        chance: 0.1, dup: 2000 }, // solo el top 1 actual
 ];
 const PITY = 40; // sobres sin Legendaria o mejor antes de garantizarla
 
@@ -85,7 +86,7 @@ function card(l, { count, hidePos, tag = 'div', note } = {}) {
   const img = el('img');
   img.alt = ''; img.loading = 'lazy';
   const id = Number(l.level_id);
-  const sources = [`${THUMBS}/${id}.webp`, `https://levelthumbs.prevter.me/thumbnail/${id}/small`];
+  const sources = [`${THUMBS}/${id}.webp`, `https://levelthumbs.prevter.me/thumbnail/${id}`];
   img.onerror = () => sources.length ? img.src = sources.shift() : img.remove();
   img.src = sources.shift();
   art.append(img);
@@ -164,7 +165,33 @@ function pull(n, cost, free = false) {
     out.push({ l, dup });
   }
   lastPull = out;
-  showPull(); save(); album();
+  showPull(); save(); album(); openPack(free);
+}
+// Animación: el sobre se sacude y luego salen las cartas
+let reveal = 0;
+function openPack(free) {
+  const box = $('#opening');
+  clearTimeout(reveal);
+  box.classList.remove('reveal');
+  $('#anim').className = `pack ${free ? 'free' : 'paid'}`;
+  box.showModal();
+  reveal = setTimeout(() => box.classList.add('reveal'), 900);
+}
+/* Notificación estilo celular */
+const BAD = ['netError', 'denied', 'badCode', 'noCard', 'gone', 'conflict', 'noCode', 'usedUp', 'already', 'exists', 'badFormat', 'badNumbers', 'pickBoth', 'needEmail', 'needPass', 'needName', 'emailUsed', 'badLogin'];
+function toast(key, ...args) {
+  const text = t(key, ...args);
+  const box = $('#toasts');
+  [...box.children].filter(c => c.dataset.text === text).forEach(c => c.remove());
+  const note = el('button', BAD.includes(key) ? 'toast bad' : 'toast');
+  note.type = 'button'; note.dataset.text = text;
+  const body = el('span');
+  body.append(el('small', '', `Demon Gacha · ${t('now')}`), el('span', '', text));
+  note.append(el('i', '', BAD.includes(key) ? '⚠️' : '✅'), body);
+  note.onclick = () => note.remove();
+  box.prepend(note);
+  while (box.children.length > 3) box.lastChild.remove();
+  setTimeout(() => note.remove(), BAD.includes(key) ? 7000 : 4500);
 }
 function showPull() {
   $('#result').replaceChildren(...lastPull.map(({ l, dup }, k) => {
@@ -179,7 +206,7 @@ function freeButtons() {
   accrue();
   const n = Math.min(state.packs, 10);
   $('#free1').disabled = $('#freeall').disabled = !levels.length || !n;
-  $('#free1').textContent = t('free1');
+  $('#freecount').textContent = `×${state.packs}`;
   $('#freeall').textContent = t('freeAll', n);
   const s = Math.max(0, Math.ceil((state.packAt + FREE_EVERY - Date.now()) / 1000));
   const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -306,7 +333,9 @@ $('#freeall').onclick = () => { accrue(); pull(Math.min(state.packs, 10), 0, tru
 setInterval(freeButtons, 1000);
 $('#pull1').onclick = () => pull(1, 100);
 $('#pull10').onclick = () => pull(10, 900);
-$('#daily').onclick = () => { if (state.daily < today()) { state.daily = today(); state.coins += 300; save(); } };
+$('#daily').onclick = () => { if (state.daily < today()) { state.daily = today(); state.coins += 300; save(); toast('gotDaily'); } };
+$('#closeopen').onclick = () => $('#opening').close();
+$('#anim').onclick = () => { clearTimeout(reveal); $('#opening').classList.add('reveal'); };
 $('#filter').append(new Option('', ''), ...RARITIES.map((r, i) => new Option('', i)));
 $('#search').oninput = $('#filter').onchange = () => { shown = 60; album(); };
 $('#more').onclick = () => { shown += 60; album(); };
@@ -314,7 +343,7 @@ $('#export').onclick = () => { $('#savebox').value = JSON.stringify(state); $('#
 $('#import').onclick = () => {
   let s = null;
   try { s = clean(JSON.parse($('#savebox').value)); } catch {}
-  if (!s) return alert(t('badCode'));
+  if (!s) return toast('badCode');
   if (confirm(t('replace'))) { state = s; save(); album(); }
 };
 
@@ -328,7 +357,7 @@ function translate() {
   document.querySelectorAll('[data-ph]').forEach(e => { e.placeholder = t(e.dataset.ph); e.setAttribute('aria-label', t(e.dataset.ph)); });
   [...$('#filter').options].forEach(o => o.text = o.value === '' ? t('all') : rName(+o.value));
   $('#odds').replaceChildren(...RARITIES.map((r, i) => {
-    const range = i === 4 || i === 0 ? t(`range${i}`) : `#${RARITIES[i + 1].max + 1}–${r.max}`;
+    const range = i === 0 ? t('range0') : i === RARITIES.length - 1 ? '#1' : `#${RARITIES[i + 1].max + 1}–${r.max}`;
     return el('li', '', `${rName(i)} (${range}): ${r.chance}%`);
   }));
   $('#lang').textContent = t('otherLang');

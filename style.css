@@ -35,5 +35,37 @@ canvas{width:100%;display:block;border-radius:10px;background:var(--card);border
 .card .count{position:absolute;top:4px;right:6px;z-index:1;background:#000c;border-radius:8px;padding:0 6px;font-size:.8rem}
 .r0{--c:#8b93a7}.r1{--c:#3d9bff}.r2{--c:#b45cff}.r3{--c:#ffb52e}.r4{--c:#ff3d5e}
 .r4{box-shadow:0 0 18px var(--c)}
+.r5{--c:#00e5ff;border-color:transparent;background:linear-gradient(var(--card),var(--card)) padding-box,conic-gradient(from var(--spin),#ff3d5e,#ffb52e,#4dff88,#00e5ff,#b45cff,#ff3d5e) border-box;box-shadow:0 0 24px #00e5ffaa;animation:in .35s both,spin 3s linear infinite}
+.card.r5{border-width:4px}
+.card.r5 b.r::before{content:'👑 '}
+@property --spin{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes spin{to{--spin:360deg}}
+.packs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0 4px}
+.packwrap{display:flex;flex-direction:column;gap:8px}
+.pack{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;aspect-ratio:3/4;padding:22px 8px;border:0;border-radius:8px;color:#fff;text-shadow:0 1px 4px #000a;background:linear-gradient(115deg,transparent 35%,#fff5 48%,transparent 60%),linear-gradient(160deg,#7b2ff7,#d6246e);clip-path:polygon(0 4%,8% 0,17% 4%,25% 0,33% 4%,42% 0,50% 4%,58% 0,67% 4%,75% 0,83% 4%,92% 0,100% 4%,100% 96%,92% 100%,83% 96%,75% 100%,67% 96%,58% 100%,50% 96%,42% 100%,33% 96%,25% 100%,17% 96%,8% 100%,0 96%);transition:transform .15s}
+.pack.paid{background:linear-gradient(115deg,transparent 35%,#fff5 48%,transparent 60%),linear-gradient(160deg,#f7a21b,#b3261e)}
+.pack:active:enabled{transform:scale(.95) rotate(-2deg)}
+.pack .packname{font-weight:800;text-transform:uppercase;font-size:.85rem}
+.pack .demon{font-size:3rem}
+.pack b{font-size:1.6rem}
+.pack span:last-child:not(.demon){font-size:.75rem}
+#anim{align-items:center}
+#anim .demon{font-size:5rem}
+dialog{width:min(94vw,720px);max-height:90dvh;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--text);padding:12px}
+dialog::backdrop{background:#000c}
+#anim{display:flex;justify-content:center;width:190px;margin:24px auto;animation:shake .45s ease-in-out infinite}
+#opening #result,#opening.reveal #anim{display:none}
+#opening.reveal #result{display:grid}
+@keyframes shake{25%{transform:rotate(-6deg) scale(1.03)}75%{transform:rotate(6deg) scale(1.06)}}
+.ticket{border:2px dashed var(--accent);border-radius:14px;padding:4px 12px 12px;margin:12px 0;background:var(--panel);text-align:center}
+.ticketicon{font-size:2.5rem;margin-top:8px}
+#code,#newcode{text-transform:uppercase;text-align:center;letter-spacing:.12em}
+#code::placeholder,#newcode::placeholder{text-transform:none;letter-spacing:0}
+#toasts{position:fixed;z-index:10;top:max(8px,env(safe-area-inset-top));left:12px;right:12px;max-width:440px;margin:auto;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{pointer-events:auto;display:flex;gap:12px;align-items:center;text-align:left;border-radius:20px;padding:12px 16px;background:color-mix(in srgb,var(--panel) 94%,transparent);box-shadow:0 8px 24px #0006;animation:drop .3s ease-out}
+.toast.bad{border-color:#ff3d5e}
+.toast i{font-style:normal;font-size:1.5rem}
+.toast small{display:block;color:var(--muted);font-size:.7rem}
+@keyframes drop{from{opacity:0;transform:translateY(-120%)}}
 @keyframes in{from{opacity:0;transform:scale(.8) rotateY(60deg)}}
-@media (prefers-reduced-motion:reduce){.card{animation:none}}
+@media (prefers-reduced-motion:reduce){.card,.r5,#anim,.toast{animation:none}}

@@ -21,9 +21,7 @@
   <input id="username" class="wide" maxlength="20" autocomplete="username" data-ph="username">
   <div class="row"><button type="submit" id="signin" class="big" data-i="signin"></button><button type="button" id="signup" data-i="signup"></button></div>
   <button type="button" id="reset" class="wide" data-i="reset"></button>
-  <p id="authmsg" aria-live="polite"></p>
 </form>
-<p id="neterr" role="alert"></p>
 <p id="status"></p>
 <nav>
   <button data-tab="shop" class="on" data-i="shop">Sobres</button>
@@ -35,17 +33,19 @@
 
 <main>
   <section id="shop">
-    <article>
-      <p id="freeinfo"></p>
-      <div class="row"><button class="big" id="free1" disabled></button><button class="big" id="freeall" disabled></button></div>
-    </article>
-    <div class="row">
-      <button class="big" id="pull1" data-i="pull1" disabled>Abrir 1 · 100</button>
-      <button class="big" id="pull10" data-i="pull10" disabled>Abrir 10 · 900</button>
+    <div class="packs">
+      <div class="packwrap">
+        <button class="pack free" id="free1" disabled><span class="packname" data-i="freeName"></span><span class="demon" aria-hidden="true">👿</span><b id="freecount"></b><span data-i="tap"></span></button>
+        <button id="freeall" disabled></button>
+      </div>
+      <div class="packwrap">
+        <button class="pack paid" id="pull1" disabled><span class="packname" data-i="paidName"></span><span class="demon" aria-hidden="true">💎</span><b>100</b><span data-i="tap"></span></button>
+        <button id="pull10" data-i="pull10" disabled></button>
+      </div>
     </div>
+    <p class="muted" id="freeinfo"></p>
     <button id="daily" class="wide"></button>
     <p class="muted" id="pity"></p>
-    <div id="result" class="grid"></div>
     <details><summary data-i="odds">Probabilidades</summary><ul id="odds"></ul></details>
   </section>
 
@@ -91,13 +91,13 @@
       <h2 data-i="mine"></h2><div id="mytrades"></div>
       <h2 data-i="market"></h2><div id="market"></div>
     </div>
-    <p id="trademsg" aria-live="polite"></p>
   </section>
 
   <section id="codes" hidden>
     <p id="codehint" class="muted"></p>
     <div id="codebox" hidden>
-      <article>
+      <article class="ticket">
+        <div class="ticketicon" aria-hidden="true">🎟️</div>
         <h2 data-i="redeemTitle"></h2>
         <input id="code" class="wide" maxlength="24" autocomplete="off" data-ph="codePh">
         <button id="redeem" class="wide big" data-i="redeem"></button>
@@ -112,9 +112,14 @@
       </article>
       <p class="muted" id="myid"></p>
     </div>
-    <p id="codemsg" aria-live="polite"></p>
   </section>
 </main>
+<dialog id="opening">
+  <button class="pack" id="anim" type="button" aria-hidden="true" tabindex="-1"><span class="demon">👿</span></button>
+  <div id="result" class="grid"></div>
+  <button id="closeopen" type="button" class="wide big" data-i="close"></button>
+</dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
 <footer><span data-i="data"></span> <a href="https://aredl.net">All Rated Extreme Demons List</a>. <span data-i="fan"></span></footer>
 <script src="firebase-config.js"></script>
 <script src="i18n.js"></script>
