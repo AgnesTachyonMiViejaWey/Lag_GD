@@ -1,18 +1,33 @@
 'use strict';
 const API = 'https://api.aredl.net/v2/api/aredl/levels';
+const THUMBS = 'https://raw.githubusercontent.com/All-Rated-Extreme-Demon-List/Thumbnails/main/levels/cards';
 const REFRESH_MS = 30 * 60 * 1000;
 const KEY = 'demon-gacha-v1';
 // max = última posición de la lista incluida en la rareza
 const RARITIES = [
-  { name: 'Común',      max: Infinity, chance: 60, dup: 10 },
-  { name: 'Rara',       max: 500,      chance: 26, dup: 20 },
-  { name: 'Épica',      max: 150,      chance: 10, dup: 50 },
-  { name: 'Legendaria', max: 50,       chance: 3.3, dup: 150 },
-  { name: 'Mítica',     max: 10,       chance: 0.7, dup: 500 },
+  { max: Infinity, chance: 60, dup: 10 },
+  { max: 500,      chance: 26, dup: 20 },
+  { max: 150,      chance: 10, dup: 50 },
+  { max: 50,       chance: 3.3, dup: 150 },
+  { max: 10,       chance: 0.7, dup: 500 },
 ];
 const PITY = 40; // sobres sin Legendaria o mejor antes de garantizarla
 
 const $ = s => document.querySelector(s);
+const pref = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+let lang = pref('demon-gacha-lang') || (navigator.language.startsWith('es') ? 'es' : 'en');
+if (!STRINGS[lang]) lang = 'es';
+const t = (k, ...a) => typeof STRINGS[lang][k] === 'function' ? STRINGS[lang][k](...a) : STRINGS[lang][k];
+const rName = r => t('rarities')[r];
+let statusMsg = ['loading'], lastPull = [], lastVs = null;
+// online.js asigna estos ganchos cuando hay sesión de Google
+const online = { save: null, render() {} };
+function showStatus() {
+  const [key, arg] = statusMsg;
+  const text = key === 'live' ? t(key, arg.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })) : t(key, arg);
+  $('#status').textContent = levels.length ? `${text} · ${levels.length} demons · Top 1: ${levels[0].name}` : text;
+}
 let levels = [], byId = new Map(), pools = [], shown = 60;
 
 const fresh = () => ({ coins: 1000, cards: {}, pity: 0, daily: '' });
@@ -25,7 +40,8 @@ function clean(s) {
 let state = fresh();
 try { state = clean(JSON.parse(localStorage.getItem(KEY))) || state; } catch {}
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  if (online.save) online.save();
+  else setPref(KEY, JSON.stringify(state));
   header();
 }
 
@@ -49,12 +65,14 @@ function card(l, { count, hidePos, tag = 'div', note } = {}) {
   art.style.setProperty('--h', Number(l.level_id) % 360);
   const img = el('img');
   img.alt = ''; img.loading = 'lazy';
-  img.onerror = () => img.remove();
-  img.src = `https://levelthumbs.prevter.me/thumbnail/${Number(l.level_id)}/small`;
+  const id = Number(l.level_id);
+  const sources = [`${THUMBS}/${id}.webp`, `https://levelthumbs.prevter.me/thumbnail/${id}/small`];
+  img.onerror = () => sources.length ? img.src = sources.shift() : img.remove();
+  img.src = sources.shift();
   art.append(img);
   c.append(art, el('strong', '', l.name));
   if (!hidePos) {
-    c.append(el('b', 'r', RARITIES[r].name),
+    c.append(el('b', 'r', rName(r)),
       el('small', '', `#${l.position} · ${l.points} pts`),
       el('small', '', `ID ${l.level_id}`));
   }
@@ -68,13 +86,13 @@ function valid(list) {
   return Array.isArray(list) && list.length >= 500 &&
     list.every(l => l && l.id && typeof l.name === 'string' && Number.isInteger(l.position));
 }
-function use(list, label) {
+function use(list, ...msg) {
   levels = [...list].sort((a, b) => a.position - b.position);
   byId = new Map(levels.map(l => [l.id, l]));
   pools = RARITIES.map(() => []);
   levels.forEach(l => pools[rarityOf(l)].push(l));
-  $('#status').textContent = `${label} · ${levels.length} demons · Top 1: ${levels[0].name}`;
-  header(); album();
+  statusMsg = msg; showStatus();
+  header(); album(); showPull(); online.render();
   if (!$('#versus').children.length) versus();
 }
 async function getJSON(url) {
@@ -88,15 +106,15 @@ async function refresh() {
     const list = await getJSON(API);
     if (!valid(list)) throw new Error('datos inválidos');
     live = true;
-    use(list, `AREDL en vivo (${new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })})`);
+    use(list, 'live', new Date());
   } catch {
     if (live) return; // conservar la última lista en vivo
     try {
       const d = await getJSON('data/aredl.json');
       if (!valid(d.levels)) throw new Error('copia inválida');
-      use(d.levels, `Copia guardada del ${d.updated}`);
+      use(d.levels, 'saved', d.updated);
     } catch {
-      if (!levels.length) $('#status').textContent = 'No se pudo cargar la lista. Revisa tu conexión y recarga.';
+      if (!levels.length) { statusMsg = ['failed']; showStatus(); }
     }
   }
 }
@@ -116,41 +134,46 @@ function pull(n, cost) {
   for (let k = 0; k < n; k++) {
     let min = 0;
     if (state.pity >= PITY - 1) min = 3;
-    else if (n === 10 && k === 9 && !out.some(l => rarityOf(l) >= 2)) min = 2;
+    else if (n === 10 && k === 9 && !out.some(o => rarityOf(o.l) >= 2)) min = 2;
     const l = roll(min), r = rarityOf(l);
     state.pity = r >= 3 ? 0 : state.pity + 1;
     const dup = state.cards[l.id] > 0;
     state.cards[l.id] = (state.cards[l.id] || 0) + 1;
     if (dup) state.coins += RARITIES[r].dup;
-    out.push(l);
-    const c = card(l, { note: dup ? `Repetida +${RARITIES[r].dup}` : '¡Nueva!' });
-    c.style.animationDelay = `${k * 80}ms`;
-    if (!k) $('#result').replaceChildren();
-    $('#result').append(c);
+    out.push({ l, dup });
   }
-  save(); album();
+  lastPull = out;
+  showPull(); save(); album();
+}
+function showPull() {
+  $('#result').replaceChildren(...lastPull.map(({ l, dup }, k) => {
+    const now = byId.get(l.id) || l;
+    const c = card(now, { note: dup ? t('dup', RARITIES[rarityOf(now)].dup) : t('isNew') });
+    c.style.animationDelay = `${k * 80}ms`;
+    return c;
+  }));
 }
 const today = () => new Date().toLocaleDateString('sv');
 function header() {
-  $('#coins').textContent = `${state.coins} monedas`;
+  $('#coins').textContent = t('coins', state.coins);
   $('#pull1').disabled = !levels.length || state.coins < 100;
   $('#pull10').disabled = !levels.length || state.coins < 900;
   const claimed = state.daily >= today();
   $('#daily').disabled = claimed;
-  $('#daily').textContent = claimed ? 'Premio diario reclamado' : 'Reclamar premio diario (+300)';
-  $('#pity').textContent = `Legendaria o mejor garantizada en ${Math.max(1, PITY - state.pity)} sobres. 10 sobres aseguran una Épica o mejor.`;
+  $('#daily').textContent = t(claimed ? 'claimed' : 'claim');
+  $('#pity').textContent = t('pity', Math.max(1, PITY - state.pity));
 }
 
 /* ---------- Álbum ---------- */
 function album() {
   const mine = Object.keys(state.cards).map(id => byId.get(id)).filter(Boolean);
-  $('#progress').textContent = `${mine.length} de ${levels.length} demons`;
+  $('#progress').textContent = t('progress', mine.length, levels.length);
   const q = $('#search').value.trim().toLowerCase(), f = $('#filter').value;
   const list = mine
     .filter(l => l.name.toLowerCase().includes(q) && (f === '' || rarityOf(l) === +f))
     .sort((a, b) => a.position - b.position);
   $('#owned').replaceChildren(...list.slice(0, shown).map(l => card(l, { count: state.cards[l.id] })));
-  if (!list.length) $('#owned').textContent = mine.length ? 'Nada con ese filtro.' : 'Aún no tienes cartas. ¡Abre un sobre!';
+  if (!list.length) $('#owned').textContent = t(mine.length ? 'noMatch' : 'empty');
   $('#more').hidden = list.length <= shown;
 }
 
@@ -172,28 +195,35 @@ function versus() {
       streak = win ? streak + 1 : 0;
       const prize = win ? 25 + 5 * Math.min(streak - 1, 10) : 0;
       state.coins += prize; save();
-      $('#vsmsg').textContent = `${win ? `¡Bien! +${prize}` : 'Fallaste'} · ${pair.map(p => `${p.name} #${p.position}`).join(' vs ')} · Racha: ${streak}`;
+      lastVs = { win, prize, pair }; showVs();
       setTimeout(versus, 1400);
     };
     return c;
   }));
 }
 
+function showVs() {
+  const parts = lastVs ? [lastVs.win ? t('right', lastVs.prize) : t('wrong'), lastVs.pair.map(p => `${p.name} #${p.position}`).join(' vs ')] : [];
+  $('#vsmsg').textContent = [...parts, t('streak', streak)].join(' · ');
+}
+
 /* ---------- Minijuego: salta los pinchos ---------- */
 const cv = $('#run'), g = cv.getContext('2d');
 const GROUND = 150, SIZE = 24, PX = 60;
-let game = null;
-function draw(msg) {
+let game = null, runMsg = ['start'];
+function draw(...msg) {
+  if (msg.length) runMsg = msg;
+  const color = n => getComputedStyle(document.documentElement).getPropertyValue(n);
   g.clearRect(0, 0, cv.width, cv.height);
-  g.fillStyle = '#433a63'; g.fillRect(0, GROUND, cv.width, 3);
+  g.fillStyle = color('--line'); g.fillRect(0, GROUND, cv.width, 3);
   const y = game ? game.y : GROUND - SIZE;
   g.fillStyle = '#ffb52e'; g.fillRect(PX, y, SIZE, SIZE);
   g.fillStyle = '#ff3d5e';
   for (const s of game ? game.spikes : []) {
     g.beginPath(); g.moveTo(s.x, GROUND); g.lineTo(s.x + 12, GROUND - 24); g.lineTo(s.x + 24, GROUND); g.fill();
   }
-  g.fillStyle = '#f2effa'; g.font = '16px system-ui'; g.textAlign = 'center';
-  g.fillText(msg, cv.width / 2, 28);
+  g.fillStyle = color('--text'); g.font = '16px system-ui'; g.textAlign = 'center';
+  g.fillText(t(...runMsg), cv.width / 2, 28);
 }
 function tick(t) {
   if (!game) return;
@@ -216,11 +246,11 @@ function tick(t) {
   // colisión con margen para que el borde del pincho perdone un poco
   if (game.spikes.some(s => s.x + 18 > PX && s.x + 6 < PX + SIZE && game.y + SIZE > GROUND - 16)) {
     const score = game.score;
-    draw(`Chocaste: ${score} pinchos (+${score * 10}). Toca para reintentar`);
+    draw('crash', score);
     game = { over: true, at: t, y: game.y, spikes: game.spikes };
     return;
   }
-  draw(`Pinchos: ${game.score}`);
+  draw('spikes', game.score);
   requestAnimationFrame(tick);
 }
 function jump() {
@@ -237,25 +267,47 @@ cv.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== b.dataset.tab);
-  if (b.dataset.tab !== 'games' && game && !game.over) { game = null; draw('Toca para empezar'); }
+  if (b.dataset.tab !== 'games' && game && !game.over) { game = null; draw('start'); }
 });
 $('#pull1').onclick = () => pull(1, 100);
 $('#pull10').onclick = () => pull(10, 900);
 $('#daily').onclick = () => { if (state.daily < today()) { state.daily = today(); state.coins += 300; save(); } };
-$('#filter').append(new Option('Todas', ''), ...RARITIES.map((r, i) => new Option(r.name, i)));
+$('#filter').append(new Option('', ''), ...RARITIES.map((r, i) => new Option('', i)));
 $('#search').oninput = $('#filter').onchange = () => { shown = 60; album(); };
 $('#more').onclick = () => { shown += 60; album(); };
-$('#odds').append(...RARITIES.map((r, i) => {
-  const range = i === 4 ? 'top 1–10' : i === 0 ? '#501 en adelante y Legacy' : `#${RARITIES[i + 1].max + 1}–${r.max}`;
-  return el('li', '', `${r.name} (${range}): ${r.chance}%`);
-}));
 $('#export').onclick = () => { $('#savebox').value = JSON.stringify(state); $('#savebox').select(); };
 $('#import').onclick = () => {
   let s = null;
   try { s = clean(JSON.parse($('#savebox').value)); } catch {}
-  if (!s) return alert('Código no válido');
-  if (confirm('¿Reemplazar tu partida actual?')) { state = s; save(); album(); }
+  if (!s) return alert(t('badCode'));
+  if (confirm(t('replace'))) { state = s; save(); album(); }
 };
-header(); draw('Toca para empezar'); refresh();
+
+/* ---------- Idioma y tema ---------- */
+const lightQuery = matchMedia('(prefers-color-scheme: light)');
+const theme = () => document.documentElement.dataset.theme || (lightQuery.matches ? 'light' : 'dark');
+const themeLabel = () => { $('#theme').textContent = t(theme() === 'dark' ? 'light' : 'dark'); };
+function translate() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i]').forEach(e => e.textContent = t(e.dataset.i));
+  document.querySelectorAll('[data-ph]').forEach(e => { e.placeholder = t(e.dataset.ph); e.setAttribute('aria-label', t(e.dataset.ph)); });
+  [...$('#filter').options].forEach(o => o.text = o.value === '' ? t('all') : rName(+o.value));
+  $('#odds').replaceChildren(...RARITIES.map((r, i) => {
+    const range = i === 4 || i === 0 ? t(`range${i}`) : `#${RARITIES[i + 1].max + 1}–${r.max}`;
+    return el('li', '', `${rName(i)} (${range}): ${r.chance}%`);
+  }));
+  $('#lang').textContent = t('otherLang');
+  themeLabel(); header(); showStatus(); showVs(); showPull(); draw(); online.render();
+  if (levels.length) album();
+}
+$('#lang').onclick = () => { lang = lang === 'es' ? 'en' : 'es'; setPref('demon-gacha-lang', lang); translate(); };
+$('#theme').onclick = () => {
+  const next = theme() === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  setPref('demon-gacha-theme', next); themeLabel(); draw();
+};
+lightQuery.addEventListener('change', () => { themeLabel(); draw(); });
+
+translate(); refresh();
 setInterval(refresh, REFRESH_MS);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); header(); } });

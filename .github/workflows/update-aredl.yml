@@ -1,13 +1,10 @@
-name: Actualizar AREDL
+name: Actualizar AREDL y publicar
 
 on:
   schedule:
     - cron: '17 */6 * * *'   # cada 6 horas (solo corre desde la rama principal)
   workflow_dispatch:
   push:
-    paths:
-      - 'scripts/**'
-      - '.github/workflows/update-aredl.yml'
 
 permissions:
   contents: write
@@ -32,3 +29,25 @@ jobs:
             git commit -m "Actualizar AREDL" data/aredl.json
             git push
           fi
+
+  deploy:
+    needs: update
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - run: mkdir _site && cp index.html style.css i18n.js app.js online.js firebase-config.js _site/ && cp -r data _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: pages
+        uses: actions/deploy-pages@v4

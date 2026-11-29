@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Demon Gacha</title>
+<script>try{const t=localStorage.getItem('demon-gacha-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -11,55 +12,76 @@
   <h1>Demon Gacha</h1>
   <div id="coins" aria-live="polite"></div>
 </header>
-<p id="status">Cargando la AREDL…</p>
+<div class="prefs"><span id="who"></span><button id="auth" type="button"></button><button id="lang" type="button"></button><button id="theme" type="button"></button></div>
+<p id="status"></p>
 <nav>
-  <button data-tab="shop" class="on">Sobres</button>
-  <button data-tab="album">Álbum</button>
-  <button data-tab="games">Minijuegos</button>
+  <button data-tab="shop" class="on" data-i="shop">Sobres</button>
+  <button data-tab="album" data-i="album">Álbum</button>
+  <button data-tab="games" data-i="games">Minijuegos</button>
+  <button data-tab="trades" data-i="trades">Tradeos</button>
 </nav>
 
 <main>
   <section id="shop">
     <div class="row">
-      <button class="big" id="pull1" disabled>Abrir 1 · 100</button>
-      <button class="big" id="pull10" disabled>Abrir 10 · 900</button>
+      <button class="big" id="pull1" data-i="pull1" disabled>Abrir 1 · 100</button>
+      <button class="big" id="pull10" data-i="pull10" disabled>Abrir 10 · 900</button>
     </div>
     <button id="daily" class="wide"></button>
     <p class="muted" id="pity"></p>
     <div id="result" class="grid"></div>
-    <details><summary>Probabilidades</summary><ul id="odds"></ul></details>
+    <details><summary data-i="odds">Probabilidades</summary><ul id="odds"></ul></details>
   </section>
 
   <section id="album" hidden>
     <p id="progress"></p>
     <div class="row">
-      <input id="search" type="search" placeholder="Buscar demon">
+      <input id="search" type="search" data-ph="search" placeholder="Buscar demon">
       <select id="filter"></select>
     </div>
     <div id="owned" class="grid"></div>
-    <button id="more" class="wide" hidden>Ver más</button>
+    <button id="more" data-i="more" class="wide" hidden>Ver más</button>
     <details>
-      <summary>Copia de la partida</summary>
-      <textarea id="savebox" rows="4" placeholder="Pega aquí un código de partida"></textarea>
-      <div class="row"><button id="export">Exportar</button><button id="import">Importar</button></div>
+      <summary data-i="backup">Copia de la partida</summary>
+      <textarea id="savebox" data-ph="paste" rows="4" placeholder="Pega aquí un código de partida"></textarea>
+      <div class="row"><button id="export" data-i="export">Exportar</button><button id="import" data-i="import">Importar</button></div>
     </details>
   </section>
 
   <section id="games" hidden>
     <article>
-      <h2>¿Cuál es más difícil?</h2>
-      <p class="muted">Toca el que está más arriba en la lista. +25 por acierto, +5 extra por racha.</p>
+      <h2 data-i="vsTitle">¿Cuál es más difícil?</h2>
+      <p class="muted" data-i="vsHelp">Toca el que está más arriba en la lista. +25 por acierto, +5 extra por racha.</p>
       <div class="row" id="versus"></div>
-      <p id="vsmsg" aria-live="polite">Racha: 0</p>
+      <p id="vsmsg" aria-live="polite"></p>
     </article>
     <article>
-      <h2>Salta los pinchos</h2>
-      <p class="muted">Toca el recuadro (o espacio) para saltar. +10 por pincho superado.</p>
+      <h2 data-i="runTitle">Salta los pinchos</h2>
+      <p class="muted" data-i="runHelp">Toca el recuadro (o espacio) para saltar. +10 por pincho superado.</p>
       <canvas id="run" width="480" height="180" tabindex="0"></canvas>
     </article>
   </section>
+
+  <section id="trades" hidden>
+    <p id="tradehint" class="muted"></p>
+    <div id="tradebox" hidden>
+      <article>
+        <h2 data-i="newTrade"></h2>
+        <label><span data-i="give"></span><select id="give" class="wide"></select></label>
+        <label><span data-i="want"></span><input id="want" class="wide" list="demonnames" data-ph="search" autocomplete="off"></label>
+        <datalist id="demonnames"></datalist>
+        <button id="offer" class="wide big" data-i="publish"></button>
+      </article>
+      <h2 data-i="mine"></h2><div id="mytrades"></div>
+      <h2 data-i="market"></h2><div id="market"></div>
+    </div>
+    <p id="trademsg" aria-live="polite"></p>
+  </section>
 </main>
-<footer>Datos: <a href="https://aredl.net">All Rated Extreme Demons List</a>. Proyecto fan, sin relación con RobTop ni AREDL.</footer>
+<footer><span data-i="data"></span> <a href="https://aredl.net">All Rated Extreme Demons List</a>. <span data-i="fan"></span></footer>
+<script src="firebase-config.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
+<script type="module" src="online.js"></script>
 </body>
 </html>

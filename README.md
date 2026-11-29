@@ -6,6 +6,25 @@ Juego web de cartas gacha con los extreme demons de la [AREDL](https://aredl.net
 Es un sitio estático: publícalo en Netlify, GitHub Pages u otro hosting.
 Para probarlo en local: `python3 -m http.server` y abre http://localhost:8000
 
+Idiomas: español e inglés. Tema claro y oscuro. Miniaturas de [AREDL Thumbnails](https://github.com/All-Rated-Extreme-Demon-List/Thumbnails).
+
+## GitHub Pages
+1. Con GitHub Free el repositorio debe ser público (Settings → General → Change visibility).
+2. Settings → Pages → Source: **GitHub Actions**.
+3. Actions → *Actualizar AREDL y publicar* → Run workflow (rama `main`).
+
+Dirección: https://agnestachyonmiviejawey.github.io/Lag_GD/
+
+## Login con Google y tradeos (Firebase, plan gratis)
+1. En https://console.firebase.google.com crea un proyecto y añade una app **Web**.
+2. Copia su configuración en `firebase-config.js`.
+3. Authentication → Sign-in method → activa **Google**.
+4. Authentication → Settings → Authorized domains → añade `agnestachyonmiviejawey.github.io`.
+5. Firestore Database → crear base de datos → Rules: pega `firestore.rules` y publica.
+
+Aviso: las monedas y cartas las calcula el navegador, así que alguien con conocimientos
+puede hacer trampa. Para evitarlo haría falta lógica en un servidor.
+
 ## Autoactualización
 - El juego pide la lista en vivo al abrirse y cada 30 minutos.
 - Si la API no responde, usa `data/aredl.json`.
