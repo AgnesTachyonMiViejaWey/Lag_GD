@@ -17,7 +17,7 @@ Cada sobre trae 5 cartas boca abajo y se abre deslizando.
 2. Settings → Pages → Source: **GitHub Actions**.
 3. Actions → *Actualizar AREDL y publicar* → Run workflow (rama `main`).
 
-Dirección: https://agnestachyonmiviejawey.github.io/Lag_GD/
+Dirección: https://temudemongacha.github.io/TemuDemonGacha/
 
 ## Login (Google o correo) y tradeos (Firebase, plan gratis)
 1. En https://console.firebase.google.com crea un proyecto y añade una app **Web**.
