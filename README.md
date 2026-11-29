@@ -9,6 +9,7 @@ Para probarlo en local: `python3 -m http.server` y abre http://localhost:8000
 Idiomas: español e inglés. Tema claro y oscuro. Miniaturas de [AREDL Thumbnails](https://github.com/All-Rated-Extreme-Demon-List/Thumbnails).
 
 ## Sobres gratis
+Cada sobre trae 5 cartas boca abajo y se abre deslizando.
 10 al empezar y 1 cada 10 minutos, hasta 20 acumulados (`FREE_CAP` en `app.js`).
 
 ## GitHub Pages

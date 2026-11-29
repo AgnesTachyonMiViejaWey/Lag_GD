@@ -48,9 +48,24 @@ canvas{width:100%;display:block;border-radius:10px;background:var(--card);border
 .pack .packname{font-weight:800;text-transform:uppercase;font-size:.85rem}
 .pack .demon{font-size:3rem}
 .pack b{font-size:1.6rem}
-.pack span:last-child:not(.demon){font-size:.75rem}
+.pack{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.pack .demon{width:58%;pointer-events:none}
+.pack .percards{font-size:.75rem}
+.pack .swipe{font-size:.8rem;font-weight:700;animation:slide 1.2s ease-in-out infinite}
 #anim{align-items:center}
-#anim .demon{font-size:5rem}
+#anim .demon{width:70%}
+@keyframes slide{50%{transform:translateX(6px)}}
+#counter{text-align:center;font-weight:700}
+#opening #counter,#opening #flipall{display:none}
+#opening.reveal #counter,#opening.reveal #flipall{display:block}
+.flip{padding:0;border:0;background:none;perspective:900px;display:grid}
+.flip .inner{display:grid;transform-style:preserve-3d;transition:transform .5s}
+.flip.up .inner{transform:rotateY(180deg)}
+.flip .back,.flip .card{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.flip .back{display:grid;place-items:center;border:3px solid #5ff5e0;border-radius:14px;background:repeating-linear-gradient(45deg,#241a38 0 10px,#2e2147 10px 20px)}
+.flip .back img{width:62%}
+.flip .card{transform:rotateY(180deg);animation:none}
+.flip .card.r5{animation:spin 3s linear infinite}
 dialog{width:min(94vw,720px);max-height:90dvh;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--text);padding:12px}
 dialog::backdrop{background:#000c}
 #anim{display:flex;justify-content:center;width:190px;margin:24px auto;animation:shake .45s ease-in-out infinite}
@@ -68,4 +83,5 @@ dialog::backdrop{background:#000c}
 .toast small{display:block;color:var(--muted);font-size:.7rem}
 @keyframes drop{from{opacity:0;transform:translateY(-120%)}}
 @keyframes in{from{opacity:0;transform:scale(.8) rotateY(60deg)}}
-@media (prefers-reduced-motion:reduce){.card,.r5,#anim,.toast{animation:none}}
+@media (prefers-reduced-motion:reduce){.card,.flip .card.r5,.r5,#anim,.toast,.pack .swipe{animation:none}
+.flip .inner{transition:none}}

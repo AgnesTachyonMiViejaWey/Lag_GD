@@ -5,14 +5,16 @@ const REFRESH_MS = 30 * 60 * 1000;
 const KEY = 'demon-gacha-v1';
 // max = última posición de la lista incluida en la rareza
 const RARITIES = [
-  { max: Infinity, chance: 60, dup: 10 },
-  { max: 500,      chance: 26, dup: 20 },
-  { max: 150,      chance: 10, dup: 50 },
-  { max: 50,       chance: 3.3, dup: 150 },
-  { max: 10,       chance: 0.6, dup: 500 },
-  { max: 1,        chance: 0.1, dup: 2000 }, // solo el top 1 actual
+  { max: Infinity, chance: 60, dup: 2 },
+  { max: 500,      chance: 26, dup: 4 },
+  { max: 150,      chance: 10, dup: 10 },
+  { max: 50,       chance: 3.3, dup: 30 },
+  { max: 10,       chance: 0.6, dup: 100 },
+  { max: 1,        chance: 0.1, dup: 400 }, // solo el top 1 actual
 ];
-const PITY = 40; // sobres sin Legendaria o mejor antes de garantizarla
+const PITY = 50;       // cartas sin Legendaria o mejor antes de garantizarla
+const PER_PACK = 5;    // cartas por sobre
+const MAX_OPEN = 100;  // sobres que se abren de una vez (para no trabar el celular)
 
 const $ = s => document.querySelector(s);
 const pref = k => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -152,20 +154,65 @@ function pull(n, cost, free = false) {
   if (!levels.length || (free ? n < 1 || state.packs < n : state.coins < cost)) return;
   if (free) state.packs -= n;
   else state.coins -= cost;
-  const out = [];
-  for (let k = 0; k < n; k++) {
+  const out = [], total = n * PER_PACK;
+  for (let k = 0; k < total; k++) {
     let min = 0;
     if (state.pity >= PITY - 1) min = 3;
-    else if (n === 10 && k === 9 && !out.some(o => rarityOf(o.l) >= 2)) min = 2;
+    else if (n >= 10 && k === total - 1 && !out.some(o => rarityOf(o.l) >= 2)) min = 2;
     const l = roll(min), r = rarityOf(l);
     state.pity = r >= 3 ? 0 : state.pity + 1;
     const dup = state.cards[l.id] > 0;
     state.cards[l.id] = (state.cards[l.id] || 0) + 1;
     if (dup) state.coins += RARITIES[r].dup;
-    out.push({ l, dup });
+    out.push({ l, dup, up: false }); // salen boca abajo
   }
   lastPull = out;
   showPull(); save(); album(); openPack(free);
+}
+// Cartas boca abajo: se voltean una a una o todas a la vez
+function showPull() {
+  $('#result').replaceChildren(...lastPull.map(item => {
+    const flip = el('button', item.up ? 'flip up' : 'flip');
+    flip.type = 'button';
+    const back = el('span', 'back'), img = el('img');
+    img.src = 'demon.svg'; img.alt = '';
+    back.append(img);
+    const now = byId.get(item.l.id) || item.l;
+    const front = card(now, { tag: 'span', note: item.dup ? t('dup', RARITIES[rarityOf(now)].dup) : t('isNew') });
+    const inner = el('span', 'inner');
+    inner.append(back, front);
+    flip.append(inner);
+    const label = () => {
+      front.setAttribute('aria-hidden', !item.up);
+      if (item.up) flip.removeAttribute('aria-label');
+      else flip.setAttribute('aria-label', t('hidden'));
+    };
+    flip.onclick = () => { item.up = true; flip.classList.add('up'); label(); count(); };
+    label();
+    return flip;
+  }));
+  count();
+}
+function count() {
+  const up = lastPull.filter(o => o.up).length;
+  $('#counter').textContent = t('counter', lastPull.length / PER_PACK, up, lastPull.length);
+  $('#flipall').disabled = up === lastPull.length;
+}
+/* Deslizar el sobre para abrirlo (Enter o espacio también sirven) */
+function swipe(button, open) {
+  let from = null;
+  button.addEventListener('pointerdown', e => { from = e.clientX; button.setPointerCapture(e.pointerId); });
+  button.addEventListener('pointermove', e => {
+    if (from !== null) button.style.translate = `${Math.max(-60, Math.min(60, e.clientX - from))}px`;
+  });
+  const end = e => {
+    const far = from !== null && e.type === 'pointerup' && Math.abs(e.clientX - from) > 50;
+    from = null; button.style.translate = '';
+    if (far && !button.disabled) open();
+  };
+  button.addEventListener('pointerup', end);
+  button.addEventListener('pointercancel', end);
+  button.onclick = e => { if (e.detail === 0) open(); }; // teclado
 }
 // Animación: el sobre se sacude y luego salen las cartas
 let reveal = 0;
@@ -193,18 +240,10 @@ function toast(key, ...args) {
   while (box.children.length > 3) box.lastChild.remove();
   setTimeout(() => note.remove(), BAD.includes(key) ? 7000 : 4500);
 }
-function showPull() {
-  $('#result').replaceChildren(...lastPull.map(({ l, dup }, k) => {
-    const now = byId.get(l.id) || l;
-    const c = card(now, { note: dup ? t('dup', RARITIES[rarityOf(now)].dup) : t('isNew') });
-    c.style.animationDelay = `${k * 80}ms`;
-    return c;
-  }));
-}
 const today = () => new Date().toLocaleDateString('sv');
 function freeButtons() {
   accrue();
-  const n = Math.min(state.packs, 10);
+  const n = Math.min(state.packs, MAX_OPEN);
   $('#free1').disabled = $('#freeall').disabled = !levels.length || !n;
   $('#freecount').textContent = `×${state.packs}`;
   $('#freeall').textContent = t('freeAll', n);
@@ -328,10 +367,11 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== b.dataset.tab);
   if (b.dataset.tab !== 'games' && game && !game.over) { game = null; draw('start'); }
 });
-$('#free1').onclick = () => pull(1, 0, true);
-$('#freeall').onclick = () => { accrue(); pull(Math.min(state.packs, 10), 0, true); };
+swipe($('#free1'), () => pull(1, 0, true));
+$('#freeall').onclick = () => { accrue(); pull(Math.min(state.packs, MAX_OPEN), 0, true); };
+$('#flipall').onclick = () => document.querySelectorAll('#result .flip:not(.up)').forEach(b => b.click());
 setInterval(freeButtons, 1000);
-$('#pull1').onclick = () => pull(1, 100);
+swipe($('#pull1'), () => pull(1, 100));
 $('#pull10').onclick = () => pull(10, 900);
 $('#daily').onclick = () => { if (state.daily < today()) { state.daily = today(); state.coins += 300; save(); toast('gotDaily'); } };
 $('#closeopen').onclick = () => $('#opening').close();

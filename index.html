@@ -35,11 +35,11 @@
   <section id="shop">
     <div class="packs">
       <div class="packwrap">
-        <button class="pack free" id="free1" disabled><span class="packname" data-i="freeName"></span><span class="demon" aria-hidden="true">👿</span><b id="freecount"></b><span data-i="tap"></span></button>
+        <button class="pack free" id="free1" disabled><span class="packname" data-i="freeName"></span><img class="demon" src="demon.svg" alt="" draggable="false"><b id="freecount"></b><span class="percards" data-i="perPack"></span><span class="swipe" data-i="tap"></span></button>
         <button id="freeall" disabled></button>
       </div>
       <div class="packwrap">
-        <button class="pack paid" id="pull1" disabled><span class="packname" data-i="paidName"></span><span class="demon" aria-hidden="true">💎</span><b>100</b><span data-i="tap"></span></button>
+        <button class="pack paid" id="pull1" disabled><span class="packname" data-i="paidName"></span><img class="demon" src="demon.svg" alt="" draggable="false"><b>100 💰</b><span class="percards" data-i="perPack"></span><span class="swipe" data-i="tap"></span></button>
         <button id="pull10" data-i="pull10" disabled></button>
       </div>
     </div>
@@ -115,7 +115,9 @@
   </section>
 </main>
 <dialog id="opening">
-  <button class="pack" id="anim" type="button" aria-hidden="true" tabindex="-1"><span class="demon">👿</span></button>
+  <button class="pack" id="anim" type="button" aria-hidden="true" tabindex="-1"><img class="demon" src="demon.svg" alt=""></button>
+  <p id="counter" aria-live="polite"></p>
+  <button id="flipall" type="button" class="wide" data-i="flipAll"></button>
   <div id="result" class="grid"></div>
   <button id="closeopen" type="button" class="wide big" data-i="close"></button>
 </dialog>
