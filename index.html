@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demon Gacha</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Demon Gacha</h1>
+  <div id="coins" aria-live="polite"></div>
+</header>
+<p id="status">Cargando la AREDL…</p>
+<nav>
+  <button data-tab="shop" class="on">Sobres</button>
+  <button data-tab="album">Álbum</button>
+  <button data-tab="games">Minijuegos</button>
+</nav>
+
+<main>
+  <section id="shop">
+    <div class="row">
+      <button class="big" id="pull1" disabled>Abrir 1 · 100</button>
+      <button class="big" id="pull10" disabled>Abrir 10 · 900</button>
+    </div>
+    <button id="daily" class="wide"></button>
+    <p class="muted" id="pity"></p>
+    <div id="result" class="grid"></div>
+    <details><summary>Probabilidades</summary><ul id="odds"></ul></details>
+  </section>
+
+  <section id="album" hidden>
+    <p id="progress"></p>
+    <div class="row">
+      <input id="search" type="search" placeholder="Buscar demon">
+      <select id="filter"></select>
+    </div>
+    <div id="owned" class="grid"></div>
+    <button id="more" class="wide" hidden>Ver más</button>
+    <details>
+      <summary>Copia de la partida</summary>
+      <textarea id="savebox" rows="4" placeholder="Pega aquí un código de partida"></textarea>
+      <div class="row"><button id="export">Exportar</button><button id="import">Importar</button></div>
+    </details>
+  </section>
+
+  <section id="games" hidden>
+    <article>
+      <h2>¿Cuál es más difícil?</h2>
+      <p class="muted">Toca el que está más arriba en la lista. +25 por acierto, +5 extra por racha.</p>
+      <div class="row" id="versus"></div>
+      <p id="vsmsg" aria-live="polite">Racha: 0</p>
+    </article>
+    <article>
+      <h2>Salta los pinchos</h2>
+      <p class="muted">Toca el recuadro (o espacio) para saltar. +10 por pincho superado.</p>
+      <canvas id="run" width="480" height="180" tabindex="0"></canvas>
+    </article>
+  </section>
+</main>
+<footer>Datos: <a href="https://aredl.net">All Rated Extreme Demons List</a>. Proyecto fan, sin relación con RobTop ni AREDL.</footer>
+<script src="app.js"></script>
+</body>
+</html>
