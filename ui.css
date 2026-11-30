@@ -108,3 +108,15 @@ dialog::backdrop{background:#000b;backdrop-filter:blur(6px)}
 .ticket{box-shadow:0 8px 24px #0003}
 
 @media (prefers-reduced-motion:reduce){#coins.bump,#daily:enabled,.packwrap,.pack::after{animation:none}#drawer,#scrim{transition:none}}
+
+/* La cabecera no se encima en pantallas angostas */
+.brand{flex:1 1 0}
+h1{min-width:0;white-space:normal;line-height:1.05;font-size:clamp(1.05rem,5vw,1.55rem)}
+/* el sobre crece si el texto no cabe */
+.pack{aspect-ratio:auto;flex:1;min-height:min(58vw,330px)}
+@media (max-width:360px){.brand .logo{display:none}#coins{padding:6px 9px;font-size:.8rem}}
+
+/* Fuente de juego también en botones y nombres; Nunito queda para el texto pequeño */
+nav button,.big,#daily,#freeall,#pull10,#coins,.card strong,.pack .swipe,#counter,#flipall,summary{font-family:var(--display);font-weight:400;letter-spacing:.04em}
+nav button{font-size:1.15rem}
+.card strong{font-size:1.1rem;line-height:1.15}

@@ -45,7 +45,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
-      - run: mkdir _site && cp index.html style.css i18n.js app.js online.js firebase-config.js demon.svg _site/ && cp -r data _site/
+      # copia todos los archivos de la página, para no olvidar los nuevos
+      - run: mkdir _site && cp *.html *.css *.js *.svg _site/ && cp -r data _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
