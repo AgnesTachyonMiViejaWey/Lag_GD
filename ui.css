@@ -1,9 +1,15 @@
-/* UI v3: menú hamburguesa. Se carga después de style.css y solo reemplaza estilos. */
-:root{--grad:linear-gradient(135deg,#ffc247,#ff5e7a 60%,#b45cff);--btn:linear-gradient(135deg,#ffc247,#ff8a4c)}
-body{padding-bottom:40px;
+/* UI v3: menú hamburguesa y tipografía. Se carga después de style.css y solo reemplaza estilos. */
+:root{--grad:linear-gradient(135deg,#ffc247,#ff5e7a 60%,#b45cff);--btn:linear-gradient(135deg,#ffc247,#ff8a4c);
+  --display:'Barnacle Boy','Fredoka','Nunito',system-ui,sans-serif;--body:'Nunito',system-ui,sans-serif}
+body{padding-bottom:40px;font-family:var(--body);
   background:radial-gradient(90% 40% at 10% -5%,#7b2ff733,transparent 70%),radial-gradient(80% 40% at 100% 0,#ff5e7a22,transparent 70%),var(--bg);
   background-attachment:fixed}
 body.menu-open{overflow:hidden}
+
+/* Tipografía: Barnacle Boy solo para títulos (tiene un solo peso, así que sin negrita falsa) */
+h1,h2,.drawerhead b,.packname,.pack b{font-family:var(--display);font-weight:400;letter-spacing:.03em}
+h2{font-size:1.3rem}
+.pack .packname{font-size:1rem}
 
 /* Cabecera */
 header{position:sticky;top:0;z-index:5;justify-content:flex-start;gap:10px;margin:0 -16px 10px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));
@@ -11,7 +17,7 @@ header{position:sticky;top:0;z-index:5;justify-content:flex-start;gap:10px;margi
 #menubtn{flex:none;width:44px;height:44px;min-height:0;padding:0;border-radius:14px;font-size:1.25rem;line-height:1}
 .brand{display:flex;align-items:center;gap:8px;min-width:0}
 .logo{width:32px;height:32px;flex:none;filter:drop-shadow(0 2px 6px #0008)}
-h1{margin:0;font-size:1.2rem;letter-spacing:.02em;white-space:nowrap;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1{margin:0;font-size:1.55rem;white-space:nowrap;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #0006)}
 h2{display:flex;align-items:center;gap:8px}
 #coins{margin-left:auto;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;font-size:.9rem;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;
   background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 22%,var(--panel)),var(--panel));border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line))}
@@ -27,13 +33,13 @@ body.menu-open #scrim{opacity:1;pointer-events:auto}
   background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 94%,#7b2ff7),var(--panel));border-right:1px solid var(--line);box-shadow:12px 0 40px #000a;
   transform:translateX(-105%);visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
 body.menu-open #drawer{transform:none;visibility:visible;transition-delay:0s}
-.drawerhead{display:flex;align-items:center;gap:10px;padding:4px 4px 0;font-size:1.15rem}
+.drawerhead{display:flex;align-items:center;gap:10px;padding:4px 4px 0;font-size:1.4rem}
 .drawerhead .logo{width:40px;height:40px}
 nav{position:static;display:flex;flex-direction:column;gap:6px;margin:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none;max-width:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-nav button{flex:none;display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:48px;padding:10px 14px;font-size:1rem;text-align:left;color:var(--text);
+nav button{flex:none;display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:48px;padding:10px 14px;font-size:1rem;font-weight:700;text-align:left;color:var(--text);
   background:color-mix(in srgb,var(--text) 6%,transparent);border:1px solid transparent;border-radius:14px}
 nav button::before{width:1.6em;text-align:center;font-size:1.25rem}
-nav button.on{background:var(--btn);color:#1b1300;font-weight:700}
+nav button.on{background:var(--btn);color:#1b1300;font-weight:800}
 nav [data-tab=shop]::before{content:'🎴'}
 nav [data-tab=album]::before{content:'📚'}
 nav [data-tab=games]::before{content:'🎮'}
@@ -52,7 +58,7 @@ button:active:enabled{transform:scale(.97)}
 button:disabled{opacity:.6;color:var(--muted)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .big{background:var(--btn);border:0;color:#1b1300;box-shadow:0 6px 16px #ff8a4c44}
-details summary{cursor:pointer;padding:10px 0;font-weight:600}
+details summary{cursor:pointer;padding:10px 0;font-weight:700}
 footer{text-align:center;padding:16px 0;line-height:1.5}
 
 /* Paneles */
@@ -63,8 +69,8 @@ article{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 94%,#ff
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
 .field{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;min-width:0}
 .field.full{grid-column:1/-1}
-.field label{font-size:.8rem;font-weight:600;color:var(--muted);line-height:1.2}
-.field input{width:100%;margin:0;text-align:center;font-weight:700}
+.field label{font-size:.8rem;font-weight:700;color:var(--muted);line-height:1.2}
+.field input{width:100%;margin:0;text-align:center;font-weight:800}
 
 /* Sobres */
 .packs{gap:14px;margin:18px 0 6px}
@@ -74,19 +80,18 @@ article{background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 94%,#ff
 .pack{position:relative;overflow:hidden}
 .pack::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 38%,#fff7 50%,transparent 62%);transform:translateX(-120%);animation:shine 4s ease-in-out infinite}
 @keyframes shine{55%,100%{transform:translateX(120%)}}
-.pack .packname{letter-spacing:.08em}
-.pack b{font-size:1.8rem}
+.pack b{font-size:2rem}
 .pack .demon{filter:drop-shadow(0 4px 8px #0008)}
 .pack:enabled:hover{filter:brightness(1.08)}
 .pack:disabled{opacity:1;color:#fff;filter:saturate(.45) brightness(.72)}
 .pack:disabled::after{animation:none;opacity:0}
 .pack:disabled .swipe{animation:none;opacity:.85}
-#freeinfo{color:var(--text);font-weight:600;font-size:.9rem;text-align:center}
+#freeinfo{color:var(--text);font-weight:700;font-size:.9rem;text-align:center}
 #pity{text-align:center}
 
 /* Premio diario */
 #daily:disabled{opacity:1;border-style:dashed}
-#daily:enabled{background:var(--btn);border:0;color:#1b1300;font-weight:700;animation:pulse 1.6s infinite}
+#daily:enabled{background:var(--btn);border:0;color:#1b1300;font-weight:800;animation:pulse 1.6s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 6px #ffb52e33}}
 
 /* Cartas */
