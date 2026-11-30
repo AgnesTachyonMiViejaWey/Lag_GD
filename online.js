@@ -150,7 +150,7 @@ function render() {
   $('#redeem').disabled = $('#create').disabled = busy;
   $('#myid').textContent = user ? t('myId', user.uid) : '';
   $('#codelist').replaceChildren(...codes.map(ticket));
-  if (!user) return;
+  if (!user || $('#trades').hidden) return;
   if (namesFor !== levels) {
     namesFor = levels;
     $('#demonnames').replaceChildren(...levels.map(l => new Option('', label(l))));

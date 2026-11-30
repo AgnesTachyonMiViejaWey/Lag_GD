@@ -1,6 +1,7 @@
 'use strict';
 const STRINGS = {
   es: {
+    store: 'Tienda', storeHint: 'Cambia tus monedas por sobres. Las ganas en los minijuegos y con el premio diario.',
     perPack: '5 cartas', flipAll: 'Voltear todas', hidden: 'Carta boca abajo',
     counter: (p, a, b) => `Sobres: ${p} · Cartas reveladas: ${a}/${b}`,
     freeName: 'Sobre gratis', paidName: 'Sobre de monedas', tap: 'Desliza para abrir ➜', close: 'Cerrar', now: 'ahora',
@@ -47,6 +48,7 @@ const STRINGS = {
     netError: c => `Error de conexión con Firebase${c ? ` (${c})` : ''}. Inténtalo otra vez.`,
   },
   en: {
+    store: 'Store', storeHint: 'Trade your coins for packs. Earn them in the minigames and with the daily reward.',
     perPack: '5 cards', flipAll: 'Flip all', hidden: 'Face-down card',
     counter: (p, a, b) => `Packs: ${p} · Cards revealed: ${a}/${b}`,
     freeName: 'Free pack', paidName: 'Coin pack', tap: 'Swipe to open ➜', close: 'Close', now: 'now',

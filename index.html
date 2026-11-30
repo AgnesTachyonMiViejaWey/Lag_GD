@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Demon Gacha</title>
 <script>try{const t=localStorage.getItem('demon-gacha-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="preconnect" href="https://raw.githubusercontent.com">
+<link rel="preload" href="demon.svg" as="image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Las fuentes cargan sin bloquear la página; si fallan, se usa la fuente del sistema -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;800&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/barnacle-boy" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=7">
-<link rel="stylesheet" href="ui.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header>
@@ -24,6 +25,7 @@
   <div class="drawerhead"><img class="logo" src="demon.svg" alt=""><b>Demon Gacha</b></div>
   <nav>
     <button data-tab="shop" class="on" data-i="shop">Sobres</button>
+    <button data-tab="store" data-i="store">Tienda</button>
     <button data-tab="album" data-i="album">Álbum</button>
     <button data-tab="games" data-i="games">Minijuegos</button>
     <button data-tab="trades" data-i="trades">Tradeos</button>
@@ -50,23 +52,26 @@
 
 <main>
   <section id="shop">
-    <div class="packs">
-      <div class="packwrap">
-        <button class="pack free" id="free1" disabled><span class="packname" data-i="freeName"></span><img class="demon" src="demon.svg" alt="" draggable="false"><b id="freecount"></b><span class="percards" data-i="perPack"></span><span class="swipe" data-i="tap"></span></button>
-        <button id="freeall" disabled></button>
-      </div>
-      <div class="packwrap">
-        <button class="pack paid" id="pull1" disabled><span class="packname" data-i="paidName"></span><img class="demon" src="demon.svg" alt="" draggable="false"><b>100 💰</b><span class="percards" data-i="perPack"></span><span class="swipe" data-i="tap"></span></button>
-        <button id="pull10" data-i="pull10" disabled></button>
-      </div>
+    <div class="hero">
+      <button class="pack free" id="free1" disabled><span class="packname" data-i="freeName"></span><img class="demon" src="demon.svg" alt="" draggable="false"><b id="freecount"></b><span class="percards" data-i="perPack"></span><span class="swipe" data-i="tap"></span></button>
     </div>
     <div class="counter">
       <div id="ring"><b id="packnum"></b></div>
       <div><span data-i="freeLabel"></span><p id="freeinfo"></p></div>
     </div>
+    <button id="freeall" class="wide big" disabled></button>
     <button id="daily" class="wide"></button>
     <p class="muted" id="pity"></p>
     <details><summary data-i="odds">Probabilidades</summary><ul id="odds"></ul></details>
+  </section>
+
+  <section id="store" hidden>
+    <h2 data-i="store"></h2>
+    <p class="muted" data-i="storeHint"></p>
+    <div class="hero">
+      <button class="pack paid" id="pull1" disabled><span class="packname" data-i="paidName"></span><img class="demon" src="demon.svg" alt="" draggable="false"><b class="price">100</b><span class="percards" data-i="perPack"></span><span class="swipe" data-i="tap"></span></button>
+    </div>
+    <button id="pull10" class="wide big" data-i="pull10" disabled></button>
   </section>
 
   <section id="album" hidden>
@@ -146,12 +151,12 @@
 </dialog>
 <div id="toasts" role="status" aria-live="polite"></div>
 <footer><span data-i="data"></span> <a href="https://aredl.net">All Rated Extreme Demons List</a>. <span data-i="fan"></span></footer>
-<script src="firebase-config.js?v=7"></script>
-<script src="i18n.js?v=7"></script>
-<script src="i18n-extra.js?v=7"></script>
-<script src="sfx.js?v=7"></script>
-<script src="app.js?v=7"></script>
-<script src="ui.js?v=7"></script>
-<script type="module" src="online.js?v=7"></script>
+<script src="firebase-config.js?v=8"></script>
+<script src="i18n.js?v=8"></script>
+<script src="i18n-extra.js?v=8"></script>
+<script src="sfx.js?v=8"></script>
+<script src="app.js?v=8"></script>
+<script src="ui.js?v=8"></script>
+<script type="module" src="online.js?v=8"></script>
 </body>
 </html>

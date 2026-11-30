@@ -34,7 +34,7 @@ function showStatus() {
   $('#status').hidden = key !== 'loading' && key !== 'failed';
   $('#status').textContent = $('#status').hidden ? '' : t(key);
 }
-let levels = [], byId = new Map(), pools = [], shown = 60;
+let levels = [], byId = new Map(), pools = [], shown = 30;
 
 const FREE_START = 10;           // sobres gratis al empezar
 const FREE_EVERY = 10 * 60000;   // luego, 1 cada 10 minutos
@@ -89,7 +89,7 @@ function card(l, { count, hidePos, tag = 'div', note } = {}) {
   const art = el('div', 'art', l.name.slice(0, 2));
   art.style.setProperty('--h', Number(l.level_id) % 360);
   const img = el('img');
-  img.alt = ''; img.loading = 'lazy';
+  img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
   const id = Number(l.level_id);
   const sources = [`${THUMBS}/${id}.webp`, `https://levelthumbs.prevter.me/thumbnail/${id}`];
   img.onerror = () => sources.length ? img.src = sources.shift() : img.remove();
@@ -272,6 +272,7 @@ function header() {
 
 /* ---------- Álbum ---------- */
 function album() {
+  if ($('#album').hidden) return; // se dibuja al abrir la pestaña
   const mine = Object.keys(state.cards).map(id => byId.get(id)).filter(Boolean);
   $('#progress').textContent = t('progress', mine.length, levels.length);
   const q = $('#search').value.trim().toLowerCase(), f = $('#filter').value;
@@ -461,6 +462,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== b.dataset.tab);
   if (b.dataset.tab !== 'games' && game && !game.over) { game = null; draw('start'); }
+  album(); online.render();
 });
 swipe($('#free1'), () => pull(1, 0, true));
 $('#freeall').onclick = () => { accrue(); pull(Math.min(state.packs, MAX_OPEN), 0, true); };
@@ -472,8 +474,8 @@ $('#daily').onclick = () => { if (state.daily < today()) { state.daily = today()
 $('#closeopen').onclick = () => $('#opening').close();
 $('#anim').onclick = () => { clearTimeout(reveal); $('#opening').classList.add('reveal'); };
 $('#filter').append(new Option('', ''), ...RARITIES.map((r, i) => new Option('', i)));
-$('#search').oninput = $('#filter').onchange = () => { shown = 60; album(); };
-$('#more').onclick = () => { shown += 60; album(); };
+$('#search').oninput = $('#filter').onchange = () => { shown = 30; album(); };
+$('#more').onclick = () => { shown += 30; album(); };
 $('#export').onclick = () => { $('#savebox').value = JSON.stringify(state); $('#savebox').select(); };
 $('#import').onclick = () => {
   let s = null;
