@@ -84,26 +84,30 @@
   // Cartas que se voltean: un sonido por tanda, según la mejor rareza
   const rarity = e => { const m = /\br(\d)\b/.exec(e.className); return m ? +m[1] : 0; };
   new MutationObserver(list => {
-    let best = -1;
+    let best = -1, special = false;
     for (const m of list) {
       const e = m.target;
       if (!e.classList.contains('up') || /\bup\b/.test(m.oldValue || '')) continue;
       const c = e.querySelector('.card');
       best = Math.max(best, c ? rarity(c) : 0);
+      special ||= e.classList.contains('special');
     }
     if (best < 0) return;
     play('flip');
-    play('chime', best);
+    if (special) { tone([140, 700], 0.5, 'sawtooth', 0.05); setTimeout(() => play('chime', best), 550); } // suspenso
+    else play('chime', best);
   }).observe(q('#result'), { attributes: true, attributeFilter: ['class'], attributeOldValue: true, subtree: true });
 
   // Apertura del sobre
   const dlg = q('#opening');
   new MutationObserver(list => {
     for (const m of list) {
-      if (m.attributeName === 'open' && dlg.open) play('rip');
       if (m.attributeName === 'class' && dlg.classList.contains('reveal') && !/\breveal\b/.test(m.oldValue || '')) play('reveal');
     }
-  }).observe(dlg, { attributes: true, attributeFilter: ['open', 'class'], attributeOldValue: true });
+  }).observe(dlg, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  new MutationObserver(list => {
+    for (const m of list) if (m.target.classList.contains('torn') && !/\btorn\b/.test(m.oldValue || '')) play('rip');
+  }).observe(q('#anim'), { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
 
   // Ganar monedas (los +10 del minijuego ya tienen su propio sonido)
   const coins = q('#coins');

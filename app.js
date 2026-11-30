@@ -13,6 +13,7 @@ const RARITIES = [
   { max: 10,       chance: 0.08, dup: 250 }, // Suprema
   { max: 1,        chance: 0.02, dup: 500 }, // solo el top 1 actual
 ];
+const SPECIAL = 4; // desde Mítica
 const PITY = 60;       // cartas sin Legendaria o mejor antes de garantizarla
 const PER_PACK = 5;    // cartas por sobre
 const MAX_OPEN = 100;  // sobres que se abren de una vez (para no trabar el celular)
@@ -176,9 +177,11 @@ function pull(n, cost, free = false) {
 }
 // Cartas boca abajo: se voltean una a una o todas a la vez
 function showPull() {
-  $('#result').replaceChildren(...lastPull.map(item => {
-    const flip = el('button', item.up ? 'flip up' : 'flip');
+  $('#result').replaceChildren(...lastPull.map((item, n) => {
+    const r = rarityOf(byId.get(item.l.id) || item.l);
+    const flip = el('button', `flip r${r}${item.up ? ' up' : ''}`);
     flip.type = 'button';
+    flip.style.setProperty('--n', Math.min(n, 12)); // reparto escalonado
     const back = el('span', 'back'), img = el('img');
     img.src = 'demon.svg'; img.alt = '';
     back.append(img);
@@ -192,7 +195,12 @@ function showPull() {
       if (item.up) flip.removeAttribute('aria-label');
       else flip.setAttribute('aria-label', t('hidden'));
     };
-    flip.onclick = () => { item.up = true; flip.classList.add('up'); label(); count(); };
+    flip.onclick = () => {
+      if (item.up) return;
+      item.up = true;
+      if (r >= SPECIAL) flip.classList.add('special'); // Mítica o mejor: animación
+      flip.classList.add('up'); label(); count();
+    };
     label();
     return flip;
   }));
@@ -201,7 +209,7 @@ function showPull() {
 function count() {
   const up = lastPull.filter(o => o.up).length;
   $('#counter').textContent = t('counter', lastPull.length / PER_PACK, up, lastPull.length);
-  $('#flipall').disabled = up === lastPull.length;
+  $('#skip').hidden = up === lastPull.length;
 }
 /* Holo: el brillo sigue al dedo o al ratón */
 const holoMove = e => {
@@ -233,16 +241,59 @@ function swipe(button, open) {
   button.addEventListener('pointercancel', end);
   button.onclick = e => { if (e.detail === 0) open(); }; // teclado
 }
-// Animación: el sobre se sacude y luego salen las cartas
+// Apertura como un sobre físico: se rompe la tira de arriba deslizando el dedo
 let reveal = 0;
 function openPack(free) {
-  const box = $('#opening');
+  const box = $('#opening'), pack = $('#anim');
   clearTimeout(reveal);
   box.classList.remove('reveal');
-  $('#anim').className = `pack ${free ? 'free' : 'paid'}`;
+  pack.className = free ? 'free' : 'paid';
+  pack.style.setProperty('--p', 0);
+  const packs = lastPull.length / PER_PACK;
+  $('#animcount').textContent = packs > 1 ? `×${packs}` : '';
   box.showModal();
-  reveal = setTimeout(() => box.classList.add('reveal'), 900);
 }
+function tear() {
+  const pack = $('#anim');
+  if (pack.classList.contains('torn')) return;
+  pack.classList.remove('dragging');
+  pack.classList.add('torn');
+  reveal = setTimeout(() => $('#opening').classList.add('reveal'), 800);
+}
+function skip() {
+  clearTimeout(reveal);
+  $('#opening').classList.add('reveal');
+  [...$('#result').children].forEach((flip, i) => { lastPull[i].up = true; flip.classList.add('up'); flip.querySelector('.card').removeAttribute('aria-hidden'); flip.removeAttribute('aria-label'); });
+  count();
+}
+(() => {
+  const pack = $('#anim');
+  let from = null, p = 0;
+  pack.addEventListener('pointerdown', e => {
+    if (pack.classList.contains('torn')) return;
+    from = e.clientX; p = 0;
+    pack.setPointerCapture(e.pointerId);
+    pack.classList.add('dragging');
+  });
+  pack.addEventListener('pointermove', e => {
+    if (from === null || pack.classList.contains('torn')) return;
+    const dx = e.clientX - from;
+    p = Math.min(1, Math.abs(dx) / (pack.offsetWidth * .7));
+    pack.style.setProperty('--dir', dx < 0 ? -1 : 1);
+    pack.style.setProperty('--p', p);
+    if (p >= 1) { from = null; tear(); }
+  });
+  const end = e => {
+    if (from === null) return;
+    from = null;
+    pack.classList.remove('dragging');
+    if (e.type === 'pointerup' && p >= .65) tear();
+    else pack.style.setProperty('--p', 0);
+  };
+  pack.addEventListener('pointerup', end);
+  pack.addEventListener('pointercancel', end);
+  pack.onclick = e => { if (e.detail === 0) tear(); }; // teclado
+})();
 /* Notificación estilo celular */
 const BAD = ['netError', 'denied', 'badCode', 'noCard', 'gone', 'conflict', 'noCode', 'usedUp', 'already', 'exists', 'badFormat', 'badNumbers', 'pickBoth', 'needEmail', 'needPass', 'needName', 'emailUsed', 'badLogin'];
 function toast(key, ...args) {
@@ -482,13 +533,12 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
 });
 swipe($('#free1'), () => pull(1, 0, true));
 $('#freeall').onclick = () => { accrue(); pull(Math.min(state.packs, MAX_OPEN), 0, true); };
-$('#flipall').onclick = () => document.querySelectorAll('#result .flip:not(.up)').forEach(b => b.click());
+$('#skip').onclick = skip;
 setInterval(freeButtons, 1000);
 swipe($('#pull1'), () => pull(1, 100));
 $('#pull10').onclick = () => pull(10, 900);
 $('#daily').onclick = () => { if (state.daily < today()) { state.daily = today(); state.coins += 300; save(); toast('gotDaily'); } };
 $('#closeopen').onclick = () => $('#opening').close();
-$('#anim').onclick = () => { clearTimeout(reveal); $('#opening').classList.add('reveal'); };
 $('#filter').append(new Option('', ''), ...RARITIES.map((r, i) => new Option('', i)));
 $('#search').oninput = $('#filter').onchange = () => { shown = 30; album(); };
 $('#more').onclick = () => { shown += 30; album(); };

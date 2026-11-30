@@ -107,7 +107,7 @@ canvas{display:block;width:100%;background:var(--card);border:3px solid var(--in
 .card{--c:#9aa3b8;position:relative;display:flex;flex-direction:column;gap:3px;padding:6px 6px 8px;color:var(--text);text-align:left;overflow-wrap:anywhere;border:4px solid var(--c);border-radius:14px;outline:2px solid var(--ink);background:linear-gradient(color-mix(in srgb,var(--c) var(--tint),var(--card)),var(--card) 80%);animation:in .3s both}
 .card .art{position:relative;aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden;border:2px solid var(--ink);border-radius:8px;font:400 2rem var(--display);color:#fff9;background:hsl(var(--h) 55% 28%)}
 .card .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.card strong{font-size:1.1rem;line-height:1.15}
+.card strong{font-size:clamp(.85rem,3.7vw,1.1rem);line-height:1.15}
 .card small{font-size:.75rem;color:var(--muted)}
 .card b.r{font-size:.8rem;color:color-mix(in srgb,var(--c) 55%,var(--text))}
 .card .count{position:absolute;top:2px;right:4px;z-index:1;padding:0 7px;border-radius:8px;background:var(--ink);color:#fff;font:800 .8rem var(--body)}
@@ -130,13 +130,44 @@ canvas{display:block;width:100%;background:var(--card);border:3px solid var(--in
 /* ---------- Apertura ---------- */
 dialog{width:min(94vw,540px);max-height:90dvh;padding:14px;color:var(--text);background:var(--bg);border:4px solid var(--ink);border-radius:22px}
 dialog::backdrop{background:#0a0316d9}
-#anim{display:flex;justify-content:center;width:200px;min-height:270px;margin:20px auto;animation:shake .45s ease-in-out infinite}
-#anim .demon{width:75%}
-@keyframes shake{25%{transform:rotate(-6deg) scale(1.03)}75%{transform:rotate(6deg) scale(1.06)}}
+dialog{overflow-x:hidden}
+#anim{--a:#8b3dff;--b:#e0257a;--p:0;--dir:1;position:relative;display:block;width:min(66vw,240px);height:340px;margin:44px auto 56px;padding:0;border:0;background:none;box-shadow:none;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;animation:float 2.4s ease-in-out infinite}
+#anim.paid{--a:#ffa51f;--b:#c22a1c}
+#anim:active:enabled{box-shadow:none}
+#anim:focus-visible{outline:none}
+#anim:focus-visible .tearhint{text-decoration:underline}
+#anim.dragging,#anim.torn{animation:none}
+#anim img{pointer-events:none}
+#anim>span{position:absolute;display:block}
+#anim .body,#anim .top{left:0;right:0;background:linear-gradient(115deg,transparent 34%,#fff4 35% 44%,transparent 45% 49%,#fff2 50% 53%,transparent 54%),linear-gradient(var(--a),var(--b));background-size:100% 340px}
+#anim .top{top:0;height:64px;transform-origin:calc(50% + var(--dir) * 50%) 100%;transform:translateY(calc(var(--p) * -12px)) rotate(calc(var(--p) * var(--dir) * 8deg));transition:transform .2s,opacity .4s;
+  clip-path:polygon(0 18%,8% 0,17% 18%,25% 0,33% 18%,42% 0,50% 18%,58% 0,67% 18%,75% 0,83% 18%,92% 0,100% 18%,100% 100%,0 100%)}
+#anim .body{top:64px;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background-position:0 -64px;border-top:3px dashed #fff9;transition:transform .35s .4s,opacity .35s .4s;
+  clip-path:polygon(0 0,100% 0,100% 96%,92% 100%,83% 96%,75% 100%,67% 96%,58% 100%,50% 96%,42% 100%,33% 96%,25% 100%,17% 96%,8% 100%,0 96%)}
+#anim .body img{width:64%}
+#animcount{font:400 2.4rem/1 var(--display);color:#fff;text-shadow:0 3px 0 #0e0520}
+/* luz que sale por el corte; crece con el dedo */
+#anim .body::before{content:'';position:absolute;top:-3px;height:6px;width:calc(var(--p) * 100%);left:0;background:#fff6c2;box-shadow:0 0 18px 6px #ffd95a}
+#anim[style*='--dir: -1'] .body::before{left:auto;right:0}
+/* cartas que asoman al romperlo */
+#anim .peek{left:12%;right:12%;top:78px;height:220px;display:grid;place-items:center;border:4px solid var(--accent);outline:2px solid var(--ink);border-radius:14px;background:#3b1c70;opacity:0;transition:transform .45s .2s,opacity .1s .2s}
+#anim .peek img{width:60%}
+#anim .finger{top:62px;left:8%;font-size:2.2rem;pointer-events:none;animation:finger 1.5s ease-in-out infinite}
+#anim .tearhint{left:-20px;right:-20px;bottom:-42px;color:var(--text);font-size:1rem}
+#anim.dragging .finger,#anim.torn .finger,#anim.torn .tearhint{display:none}
+#anim.dragging .top{transition:none}
+#anim.torn .top{transform:translate(calc(var(--dir) * 130%),-70px) rotate(calc(var(--dir) * 35deg));opacity:0}
+#anim.torn .peek{opacity:1;transform:translateY(-110px)}
+#anim.torn .body{transform:translateY(90px);opacity:0}
+#anim.torn .body::before{width:100%}
+@keyframes float{50%{transform:translateY(-8px) rotate(1.5deg)}}
+@keyframes finger{0%{transform:translateX(0);opacity:0}15%,75%{opacity:1}90%,100%{transform:translateX(calc(min(66vw,240px) * .68));opacity:0}}
 #counter{text-align:center;font-size:1.2rem}
-#opening #result,#opening #counter,#opening #flipall,#opening.reveal #anim{display:none}
+#opening #result,#opening #counter,#opening #skip,#opening #closeopen,#opening.reveal #anim{display:none}
 #opening.reveal #result{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
-#opening.reveal #counter,#opening.reveal #flipall{display:block}
+#opening.reveal #counter,#opening.reveal #closeopen,#opening #skip{display:block}
+#opening.reveal #result .flip{animation:deal .35s calc(var(--n) * 55ms) backwards}
+@keyframes deal{from{opacity:0;transform:translateY(-40px) rotate(-8deg) scale(.7)}}
 .flip{display:grid;padding:0;border:0;background:none;box-shadow:none;perspective:900px}
 .flip:active:enabled{box-shadow:none}
 .flip .inner{display:grid;transform-style:preserve-3d;transition:transform .45s}
@@ -145,6 +176,18 @@ dialog::backdrop{background:#0a0316d9}
 .flip .back{display:grid;place-items:center;min-height:200px;border:4px solid var(--accent);outline:2px solid var(--ink);border-radius:14px;background:#3b1c70 conic-gradient(#4a258a 25%,transparent 0 50%,#4a258a 0 75%,transparent 0) 0 0/44px 44px}
 .flip .back img{width:66%}
 .flip .card{transform:rotateY(180deg);animation:none}
+
+/* Mítica o mejor: tiembla, se voltea tarde y suelta un destello */
+.flip{position:relative}
+.flip .inner{position:relative;z-index:1}
+#opening.reveal #result .flip.special{z-index:3;animation:special 1.4s ease-out}
+.flip.special .inner{transition:transform .5s .55s cubic-bezier(.2,1.5,.4,1)}
+.flip.special::before,.flip.special::after{content:'';position:absolute;pointer-events:none;opacity:0}
+.flip.special::before{z-index:0;left:50%;top:50%;width:260%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:repeating-conic-gradient(var(--c) 0 8deg,transparent 8deg 24deg);-webkit-mask:radial-gradient(#000 20%,transparent 68%);mask:radial-gradient(#000 20%,transparent 68%);animation:rays 1.5s .6s ease-out}
+.flip.special::after{z-index:2;inset:0;border:5px solid var(--c);border-radius:16px;box-shadow:0 0 28px 8px var(--c),inset 0 0 30px #fff;animation:ring .7s .65s ease-out}
+@keyframes special{8%,24%{transform:rotate(-5deg) scale(.95)}16%,32%{transform:rotate(5deg) scale(1)}40%{transform:scale(.9)}62%{transform:scale(1.18)}82%{transform:scale(1.1)}}
+@keyframes rays{0%{opacity:0;transform:rotate(0) scale(.3)}25%,65%{opacity:.85}100%{opacity:0;transform:rotate(100deg) scale(1)}}
+@keyframes ring{0%{opacity:1;transform:scale(.9)}100%{opacity:0;transform:scale(1.35)}}
 
 /* ---------- Avisos ---------- */
 #toasts{position:fixed;z-index:30;top:max(8px,env(safe-area-inset-top));left:12px;right:12px;display:flex;flex-direction:column;gap:10px;max-width:440px;margin:auto;pointer-events:none}
