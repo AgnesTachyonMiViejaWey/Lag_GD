@@ -24,6 +24,7 @@ const enqueue = job => (queue = queue.then(job).catch(e => {
 function adopt(data) {
   state = clean(data) || fresh();
   rev = data.rev || 0; dirty = false; lastPull = [];
+  if ($('#opening').open) $('#opening').close(); // esas cartas ya no corresponden a esta partida
   header(); album(); showPull(); render();
 }
 
@@ -263,6 +264,11 @@ function watch() {
 }
 
 async function onUser(u) {
+  online.loading = true; header();
+  try { await loadUser(u); }
+  finally { online.loading = false; header(); }
+}
+async function loadUser(u) {
   unsubs.forEach(f => f()); unsubs = []; mine = []; done = []; market = [];
   clearTimeout(timer); online.save = null; user = null;
   isAdmin = false; codes = [];
@@ -351,5 +357,5 @@ if (window.FIREBASE_CONFIG) {
     a.onAuthStateChanged(auth, onUser);
     document.addEventListener('visibilitychange', () => { if (document.hidden) enqueue(push); });
     render();
-  } catch (e) { fail('init', e); }
+  } catch (e) { online.loading = false; header(); fail('init', e); }
 }

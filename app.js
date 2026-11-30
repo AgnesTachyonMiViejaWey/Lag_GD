@@ -25,7 +25,9 @@ const t = (k, ...a) => typeof STRINGS[lang][k] === 'function' ? STRINGS[lang][k]
 const rName = r => t('rarities')[r];
 let statusMsg = ['loading'], lastPull = [], lastVs = null;
 // online.js asigna estos ganchos cuando hay sesión de Google
-const online = { save: null, render() {} };
+// loading: aún no se sabe si hay sesión; abrir ahora se perdería al cargar la cuenta
+const online = { save: null, render() {}, loading: Boolean(window.FIREBASE_CONFIG) };
+setTimeout(() => { online.loading = false; }, 10000); // sin conexión: dejar jugar
 // La línea de estado solo aparece mientras carga o si falla
 function showStatus() {
   const [key] = statusMsg;
@@ -152,7 +154,7 @@ function roll(minRarity = 0) {
 }
 function pull(n, cost, free = false) {
   accrue();
-  if (!levels.length || (free ? n < 1 || state.packs < n : state.coins < cost)) return;
+  if (online.loading || !levels.length || (free ? n < 1 || state.packs < n : state.coins < cost)) return;
   if (free) state.packs -= n;
   else state.coins -= cost;
   const out = [], total = n * PER_PACK;
@@ -245,7 +247,10 @@ const today = () => new Date().toLocaleDateString('sv');
 function freeButtons() {
   accrue();
   const n = Math.min(state.packs, MAX_OPEN);
-  $('#free1').disabled = $('#freeall').disabled = !levels.length || !n;
+  const wait = online.loading || !levels.length;
+  $('#free1').disabled = $('#freeall').disabled = wait || !n;
+  $('#pull1').disabled = wait || state.coins < 100;
+  $('#pull10').disabled = wait || state.coins < 900;
   $('#freecount').textContent = `×${state.packs}`;
   $('#freeall').textContent = t('freeAll', n);
   const s = Math.max(0, Math.ceil((state.packAt + FREE_EVERY - Date.now()) / 1000));
@@ -253,13 +258,12 @@ function freeButtons() {
   const full = state.packs >= FREE_CAP;
   $('#packnum').textContent = `${state.packs}/${FREE_CAP}`;
   $('#freeinfo').textContent = full ? t('freeFull') : t('freeInfo', clock);
-  $('#packbar').value = full ? 1 : 1 - s * 1000 / FREE_EVERY;
+  // el anillo se llena según el tiempo que falta para el siguiente sobre
+  $('#ring').style.setProperty('--p', full ? 1 : Math.max(0, 1 - s * 1000 / FREE_EVERY));
 }
 function header() {
   freeButtons();
   $('#coins').textContent = t('coins', state.coins);
-  $('#pull1').disabled = !levels.length || state.coins < 100;
-  $('#pull10').disabled = !levels.length || state.coins < 900;
   const claimed = state.daily >= today();
   $('#daily').disabled = claimed;
   $('#daily').textContent = t(claimed ? 'claimed' : 'claim');
