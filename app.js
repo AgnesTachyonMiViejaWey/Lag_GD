@@ -5,14 +5,15 @@ const REFRESH_MS = 30 * 60 * 1000;
 const KEY = 'demon-gacha-v1';
 // max = última posición de la lista incluida en la rareza
 const RARITIES = [
-  { max: Infinity, chance: 60, dup: 2 },
-  { max: 500,      chance: 26, dup: 4 },
-  { max: 150,      chance: 10, dup: 10 },
-  { max: 50,       chance: 3.3, dup: 30 },
-  { max: 10,       chance: 0.6, dup: 100 },
-  { max: 1,        chance: 0.1, dup: 400 }, // solo el top 1 actual
+  { max: Infinity, chance: 66,   dup: 2 },   // Común
+  { max: 600,      chance: 24,   dup: 4 },   // Rara
+  { max: 200,      chance: 7.5,  dup: 10 },  // Épica
+  { max: 75,       chance: 2,    dup: 30 },  // Legendaria
+  { max: 25,       chance: 0.4,  dup: 100 }, // Mítica
+  { max: 10,       chance: 0.08, dup: 250 }, // Suprema
+  { max: 1,        chance: 0.02, dup: 500 }, // solo el top 1 actual
 ];
-const PITY = 50;       // cartas sin Legendaria o mejor antes de garantizarla
+const PITY = 60;       // cartas sin Legendaria o mejor antes de garantizarla
 const PER_PACK = 5;    // cartas por sobre
 const MAX_OPEN = 100;  // sobres que se abren de una vez (para no trabar el celular)
 
@@ -145,8 +146,8 @@ async function refresh() {
 }
 
 /* ---------- Sobres ---------- */
-function roll(minRarity = 0) {
-  const opts = RARITIES.map((r, i) => ({ i, w: i >= minRarity && pools[i].length ? r.chance : 0 }));
+function roll(minRarity = 0, maxRarity = RARITIES.length - 1) {
+  const opts = RARITIES.map((r, i) => ({ i, w: i >= minRarity && i <= maxRarity && pools[i].length ? r.chance : 0 }));
   let x = Math.random() * opts.reduce((s, o) => s + o.w, 0);
   const pick = opts.find(o => o.w && (x -= o.w) < 0) || opts.filter(o => o.w).pop();
   const pool = pools[pick.i];
@@ -159,10 +160,11 @@ function pull(n, cost, free = false) {
   else state.coins -= cost;
   const out = [], total = n * PER_PACK;
   for (let k = 0; k < total; k++) {
-    let min = 0;
-    if (state.pity >= PITY - 1) min = 3;
-    else if (n >= 10 && k === total - 1 && !out.some(o => rarityOf(o.l) >= 2)) min = 2;
-    const l = roll(min), r = rarityOf(l);
+    // las garantías dan exactamente Legendaria o Épica, sin inflar las más raras
+    let only = null;
+    if (state.pity >= PITY - 1) only = 3;
+    else if (n >= 10 && k === total - 1 && !out.some(o => rarityOf(o.l) >= 2)) only = 2;
+    const l = only === null ? roll() : roll(only, only), r = rarityOf(l);
     state.pity = r >= 3 ? 0 : state.pity + 1;
     const dup = state.cards[l.id] > 0;
     state.cards[l.id] = (state.cards[l.id] || 0) + 1;
@@ -201,6 +203,20 @@ function count() {
   $('#counter').textContent = t('counter', lastPull.length / PER_PACK, up, lastPull.length);
   $('#flipall').disabled = up === lastPull.length;
 }
+/* Holo: el brillo sigue al dedo o al ratón */
+const holoMove = e => {
+  const c = e.target.closest?.('.card');
+  if (!c) return;
+  const r = c.getBoundingClientRect();
+  c.classList.add('touching');
+  c.style.setProperty('--mx', `${Math.round((e.clientX - r.left) / r.width * 100)}%`);
+  c.style.setProperty('--my', `${Math.round((e.clientY - r.top) / r.height * 100)}%`);
+};
+document.addEventListener('pointermove', holoMove, { passive: true });
+document.addEventListener('pointerdown', holoMove, { passive: true });
+['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () =>
+  document.querySelectorAll('.card.touching').forEach(c => c.classList.remove('touching')), { passive: true }));
+
 /* Deslizar el sobre para abrirlo (Enter o espacio también sirven) */
 function swipe(button, open) {
   let from = null;

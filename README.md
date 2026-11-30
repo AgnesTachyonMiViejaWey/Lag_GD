@@ -10,14 +10,17 @@ Dirección: https://temudemongacha.github.io/TemuDemonGacha/
 Sobres gratis: 1 cada 10 minutos, hasta 10 acumulados.
 
 ## Rarezas
-| Rareza | Posición | Probabilidad |
+| Rareza | Posición | Probabilidad por carta |
 |---|---|---|
-| Top 1 | 1 | 0.1% |
-| Mítica | 2–10 | 0.6% |
-| Legendaria | 11–50 | 3.3% |
-| Épica | 51–150 | 10% |
-| Rara | 151–500 | 26% |
-| Común | 501+ y Legacy | 60% |
+| Top 1 | 1 | 0.02% |
+| Suprema | 2–10 | 0.08% |
+| Mítica | 11–25 | 0.4% |
+| Legendaria | 26–75 | 2% |
+| Épica | 76–200 | 7.5% |
+| Rara | 201–600 | 24% |
+| Común | 601+ y Legacy | 66% |
+
+De Legendaria hacia arriba las cartas tienen efecto holo. Legendaria garantizada cada 60 cartas.
 
 ## Reglas
 `divertirse :)`

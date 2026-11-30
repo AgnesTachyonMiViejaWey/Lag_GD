@@ -111,10 +111,20 @@ canvas{display:block;width:100%;background:var(--card);border:3px solid var(--in
 .card small{font-size:.75rem;color:var(--muted)}
 .card b.r{font-size:.8rem;color:color-mix(in srgb,var(--c) 55%,var(--text))}
 .card .count{position:absolute;top:2px;right:4px;z-index:1;padding:0 7px;border-radius:8px;background:var(--ink);color:#fff;font:800 .8rem var(--body)}
-.r0{--c:#9aa3b8}.r1{--c:#35a7ff}.r2{--c:#bc5cff}.r3{--c:#ffc928}.r4{--c:#ff4258}
-.r5{--c:#00e5ff;border-color:transparent;background:linear-gradient(var(--card),var(--card)) padding-box,conic-gradient(#ff4258,#ffc928,#62e36b,#00e5ff,#bc5cff,#ff4258) border-box}
-.card.r5{border-width:5px}
-.card.r5 b.r::before{content:'👑 '}
+.r0{--c:#9aa3b8}.r1{--c:#35a7ff}.r2{--c:#bc5cff}.r3{--c:#ffc928}.r4{--c:#ff4258}.r5{--c:#2bffc6}.r6{--c:#00e5ff}
+.card.r5{border-width:5px;box-shadow:0 0 18px #2bffc699}
+.card.r5 b.r::before{content:'💎 '}
+.card.r6{border-width:5px;border-color:transparent;background:linear-gradient(var(--card),var(--card)) padding-box,conic-gradient(#ff4258,#ffc928,#62e36b,#00e5ff,#bc5cff,#ff4258) border-box;box-shadow:0 0 22px #00e5ffaa}
+.card.r6 b.r::before{content:'👑 '}
+/* Holo: brillo arcoíris en Legendaria o mejor; sigue al dedo (--mx, --my) */
+.card:is(.r3,.r4,.r5,.r6){isolation:isolate}
+.card:is(.r3,.r4,.r5,.r6)::after{content:'';position:absolute;inset:0;z-index:2;border-radius:10px;pointer-events:none;mix-blend-mode:color-dodge;opacity:var(--holo,.28);
+  background:radial-gradient(circle at var(--mx,50%) var(--my,30%),#fff9,transparent 38%),
+    repeating-linear-gradient(115deg,#ff2d75 0,#ffd23f 8%,#3dffa8 16%,#35c8ff 24%,#b35cff 32%,#ff2d75 40%);
+  background-size:100% 100%,250% 250%;background-position:0 0,var(--mx,0%) var(--my,0%);animation:holo 5s ease-in-out infinite alternate}
+.card.r3{--holo:.22}.card.r4{--holo:.3}.card.r5{--holo:.4}.card.r6{--holo:.5}
+.card.touching::after{animation:none}
+@keyframes holo{to{background-position:0 0,100% 100%}}
 @keyframes in{from{opacity:0;transform:scale(.85)}}
 
 /* ---------- Apertura ---------- */

@@ -50,10 +50,10 @@
     flip: () => tone([320, 640], 0.08, 'triangle', 0.09),
     // más rareza = más notas
     chime: r => {
-      const n = [0, 1, 2, 3, 4, 6][r] || 0;
+      const n = [0, 1, 2, 3, 4, 5, 6][r] || 0;
       for (let i = 0; i < n; i++) tone(NOTES[i], 0.28, 'sine', 0.1 + 0.01 * r, i * 0.07);
       if (r >= 4) tone(NOTES[Math.min(n, 5)] * 2, 0.5, 'triangle', 0.06, n * 0.07);
-      if (r >= 3) buzz(r >= 5 ? [40, 40, 40, 40, 90] : [30, 40, 60]);
+      if (r >= 3) buzz(r >= 6 ? [40, 40, 40, 40, 90] : [30, 40, 60]);
     },
     coin: () => { tone(988, 0.07, 'square', 0.05); tone(1319, 0.18, 'square', 0.05, 0.07); },
     right: () => { tone(660, 0.1, 'triangle', 0.1); tone(880, 0.1, 'triangle', 0.1, 0.09); tone(1175, 0.2, 'triangle', 0.1, 0.18); },
