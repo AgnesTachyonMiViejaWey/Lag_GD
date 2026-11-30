@@ -167,14 +167,14 @@ function render() {
     .map(o => row(o, t('offerLine', o.ownerName, name(o.give), name(o.want)), 'accept', accept, !state.cards[o.want])));
 }
 
-/* ---------- Códigos de sobres ---------- */
+/* ---------- Códigos de monedas y sobres ---------- */
 const readCode = input => $(input).value.trim().toUpperCase();
 const validCode = c => /^[A-Z0-9-]{3,24}$/.test(c);
 
 function redeem() {
   const code = readCode('#code');
   if (!validCode(code)) return say('badFormat');
-  let got = 0;
+  let gotPacks = 0, gotCoins = 0;
   act(async () => {
     await push();
     const ref = userRef(), codeRef = fb.doc(db, 'codes', code), useRef = fb.doc(db, 'codes', code, 'uses', user.uid);
@@ -188,19 +188,21 @@ function redeem() {
       if (!data) throw new Error('noCode');
       if (used) throw new Error('already');
       if (data.uses >= data.maxUses) throw new Error('usedUp');
-      got = data.packs;
+      gotPacks = data.packs || 0;
+      gotCoins = data.coins || 0; // los códigos viejos solo daban sobres
       tx.set(useRef, { at: Date.now() });
       tx.update(codeRef, { uses: data.uses + 1 });
-      tx.set(ref, { ...me, packs: (me.packs || 0) + got, rev: rev + 1 });
+      tx.set(ref, { ...me, packs: (me.packs || 0) + gotPacks, coins: (me.coins || 0) + gotCoins, rev: rev + 1 });
     });
     if (remote) { adopt(remote); throw new Error('conflict'); }
     rev++;
     accrue();
-    state.packs += got;
+    state.packs += gotPacks;
+    state.coins += gotCoins;
     // guardar de nuevo para incluir los sobres ganados por tiempo
     $('#code').value = '';
     scheduleSave(); header();
-  }, () => ['redeemed', got]);
+  }, () => ['redeemed', gotPacks, gotCoins]);
 }
 
 function randomCode() {
@@ -209,22 +211,22 @@ function randomCode() {
 }
 function createCode() {
   const code = readCode('#newcode') || randomCode();
-  const packs = Number($('#newpacks').value), maxUses = Number($('#newuses').value);
+  const packs = Number($('#newpacks').value), coins = Number($('#newcoins').value), maxUses = Number($('#newuses').value);
   if (!validCode(code)) return say('badFormat');
-  const inRange = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
-  if (!inRange(packs, 1000) || !inRange(maxUses, 100000)) return say('badNumbers');
+  const inRange = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+  if (!inRange(packs, 0, 1000) || !inRange(coins, 0, 1000000) || !inRange(maxUses, 1, 100000) || packs + coins < 1) return say('badNumbers');
   act(async () => {
     const ref = fb.doc(db, 'codes', code);
     await fb.runTransaction(db, async tx => {
       if ((await tx.get(ref)).exists()) throw new Error('exists');
-      tx.set(ref, { packs, maxUses, uses: 0, created: Date.now() });
+      tx.set(ref, { packs, coins, maxUses, uses: 0, created: Date.now() });
     });
     $('#newcode').value = '';
   }, ['created', code]);
 }
 const removeCode = c => act(() => fb.deleteDoc(fb.doc(db, 'codes', c.id)), ['deleted']);
 function ticket(c) {
-  const box = row(c, t('codeLine', c.id, c.packs, c.uses, c.maxUses), 'delete', removeCode);
+  const box = row(c, t('codeLine', c.id, c.packs || 0, c.coins || 0, c.uses, c.maxUses), 'delete', removeCode);
   box.className = 'ticket';
   const copy = el('button', 'wide', t('copy'));
   copy.type = 'button';
