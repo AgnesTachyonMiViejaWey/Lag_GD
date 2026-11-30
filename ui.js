@@ -1,14 +1,32 @@
 'use strict';
-// Menú de ajustes (idioma, tema, sesión) y animación al cambiar las monedas.
+// Menú hamburguesa y animación al cambiar las monedas.
 (() => {
-  const btn = document.querySelector('#menubtn'), panel = document.querySelector('#prefs');
-  const set = open => { panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
-  btn.onclick = e => { e.stopPropagation(); set(panel.hidden); };
-  panel.addEventListener('click', e => { if (e.target.closest('button')) set(false); });
-  document.addEventListener('click', e => { if (!panel.hidden && !panel.contains(e.target)) set(false); });
+  const q = s => document.querySelector(s);
+  const body = document.body, btn = q('#menubtn'), drawer = q('#drawer');
+  const set = open => {
+    body.classList.toggle('menu-open', open);
+    btn.setAttribute('aria-expanded', String(open));
+    btn.textContent = open ? '✕' : '☰';
+    drawer.setAttribute('aria-hidden', String(!open));
+    if (open) (drawer.querySelector('nav .on') || drawer.querySelector('button'))?.focus();
+  };
+  btn.onclick = () => set(!body.classList.contains('menu-open'));
+  q('#scrim').onclick = () => set(false);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
+  // elegir una sección o abrir el login cierra el menú
+  drawer.querySelectorAll('nav button, #auth').forEach(b => b.addEventListener('click', () => {
+    set(false);
+    if (b.closest('nav')) window.scrollTo({ top: 0 });
+  }));
+  // deslizar hacia la izquierda cierra el menú
+  let x0 = null;
+  drawer.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  drawer.addEventListener('touchend', e => {
+    if (x0 !== null && x0 - e.changedTouches[0].clientX > 60) set(false);
+    x0 = null;
+  });
 
-  const coins = document.querySelector('#coins');
+  const coins = q('#coins');
   let last = coins.textContent;
   new MutationObserver(() => {
     if (coins.textContent === last) return;

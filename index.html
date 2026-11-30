@@ -5,16 +5,38 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Demon Gacha</title>
 <script>try{const t=localStorage.getItem('demon-gacha-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="ui.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Las fuentes cargan sin bloquear la página; si fallan, se usa la fuente del sistema -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.cdnfonts.com/css/barnacle-boy" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="ui.css?v=4">
 </head>
 <body>
 <header>
+  <button id="menubtn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="drawer">☰</button>
   <div class="brand"><img class="logo" src="demon.svg" alt=""><h1>Demon Gacha</h1></div>
   <div id="coins" aria-live="polite"></div>
-  <button id="menubtn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="prefs">☰</button>
 </header>
-<div class="prefs" id="prefs" hidden><span id="who"></span><button id="auth" type="button"></button><button id="lang" type="button"></button><button id="theme" type="button"></button></div>
+<div id="scrim"></div>
+<aside id="drawer" aria-label="Menu" aria-hidden="true">
+  <div class="drawerhead"><img class="logo" src="demon.svg" alt=""><b>Demon Gacha</b></div>
+  <nav>
+    <button data-tab="shop" class="on" data-i="shop">Sobres</button>
+    <button data-tab="album" data-i="album">Álbum</button>
+    <button data-tab="games" data-i="games">Minijuegos</button>
+    <button data-tab="trades" data-i="trades">Tradeos</button>
+    <button data-tab="codes" data-i="codes">Códigos</button>
+  </nav>
+  <div class="prefs" id="prefs">
+    <span id="who"></span>
+    <button id="auth" type="button"></button>
+    <button id="lang" type="button"></button>
+    <button id="theme" type="button"></button>
+    <button id="sound" type="button" data-i="sound" aria-pressed="true"></button>
+  </div>
+</aside>
 <form id="authbox" hidden>
   <p id="authnote" class="muted"></p>
   <button type="button" id="google" class="wide" data-i="google"></button>
@@ -25,13 +47,6 @@
   <button type="button" id="reset" class="wide" data-i="reset"></button>
 </form>
 <p id="status"></p>
-<nav>
-  <button data-tab="shop" class="on" data-i="shop">Sobres</button>
-  <button data-tab="album" data-i="album">Álbum</button>
-  <button data-tab="games" data-i="games">Minijuegos</button>
-  <button data-tab="trades" data-i="trades">Tradeos</button>
-  <button data-tab="codes" data-i="codes">Códigos</button>
-</nav>
 
 <main>
   <section id="shop">
@@ -128,11 +143,12 @@
 </dialog>
 <div id="toasts" role="status" aria-live="polite"></div>
 <footer><span data-i="data"></span> <a href="https://aredl.net">All Rated Extreme Demons List</a>. <span data-i="fan"></span></footer>
-<script src="firebase-config.js"></script>
-<script src="i18n.js"></script>
-<script src="i18n-extra.js"></script>
-<script src="app.js"></script>
-<script src="ui.js"></script>
-<script type="module" src="online.js"></script>
+<script src="firebase-config.js?v=4"></script>
+<script src="i18n.js?v=4"></script>
+<script src="i18n-extra.js?v=4"></script>
+<script src="sfx.js?v=4"></script>
+<script src="app.js?v=4"></script>
+<script src="ui.js?v=4"></script>
+<script type="module" src="online.js?v=4"></script>
 </body>
 </html>

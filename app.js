@@ -308,32 +308,111 @@ function showVs() {
 /* ---------- Minijuego: salta los pinchos ---------- */
 const cv = $('#run'), g = cv.getContext('2d');
 const GROUND = 150, SIZE = 24, PX = 60;
-let game = null, runMsg = ['start'];
+let game = null, runMsg = ['start'], parts = [], scroll = 0, best = Number(pref('demon-gacha-best')) || 0;
+const STARS = Array.from({ length: 30 }, (_, i) => ({ x: (i * 97) % 480, y: 6 + (i * 53) % 90, r: i % 3 ? 1 : 1.7 }));
+const sound = name => window.sfx?.play(name);
+
+function spawn(x, y, n, color, v = 160) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, s = v * (0.3 + Math.random());
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, age: 0, life: 0.5 + Math.random() * 0.4, c: color });
+  }
+}
+function stepParts(dt) {
+  for (const p of parts) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; }
+  parts = parts.filter(p => p.age < p.life);
+}
+// Cubo con cara que gira al saltar
+function cube(x, y, rot) {
+  const h = SIZE / 2;
+  g.save();
+  g.translate(x + h, y + h); g.rotate(rot);
+  const fill = g.createLinearGradient(-h, -h, h, h);
+  fill.addColorStop(0, '#ffe066'); fill.addColorStop(1, '#ff9f1c');
+  g.fillStyle = fill; g.strokeStyle = '#2b1a00'; g.lineWidth = 2.5; g.lineJoin = 'round';
+  g.beginPath(); g.rect(-h, -h, SIZE, SIZE); g.fill(); g.stroke();
+  g.fillStyle = '#2b1a00';
+  g.fillRect(-7, -6, 5, 6); g.fillRect(3, -6, 5, 6); // ojos
+  g.fillRect(-6, 5, 12, 3);                          // boca
+  g.fillStyle = '#fff';
+  g.fillRect(-6, -6, 2, 2); g.fillRect(4, -6, 2, 2); // brillo
+  g.restore();
+}
+function spike(x) {
+  g.save();
+  const fill = g.createLinearGradient(0, GROUND - 24, 0, GROUND);
+  fill.addColorStop(0, '#ff8a99'); fill.addColorStop(1, '#c4122f');
+  g.shadowColor = '#ff3d5e'; g.shadowBlur = 10;
+  g.fillStyle = fill; g.strokeStyle = '#2b0610'; g.lineWidth = 2.5; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(x, GROUND); g.lineTo(x + 12, GROUND - 24); g.lineTo(x + 24, GROUND); g.closePath();
+  g.fill(); g.shadowBlur = 0; g.stroke();
+  g.fillStyle = '#ffffff40';
+  g.beginPath(); g.moveTo(x + 12, GROUND - 19); g.lineTo(x + 17, GROUND - 4); g.lineTo(x + 12, GROUND - 4); g.fill();
+  g.restore();
+}
 function draw(...msg) {
   if (msg.length) runMsg = msg;
-  const color = n => getComputedStyle(document.documentElement).getPropertyValue(n);
-  g.clearRect(0, 0, cv.width, cv.height);
-  g.fillStyle = color('--line'); g.fillRect(0, GROUND, cv.width, 3);
-  const y = game ? game.y : GROUND - SIZE;
-  g.fillStyle = '#ffb52e'; g.fillRect(PX, y, SIZE, SIZE);
-  g.fillStyle = '#ff3d5e';
-  for (const s of game ? game.spikes : []) {
-    g.beginPath(); g.moveTo(s.x, GROUND); g.lineTo(s.x + 12, GROUND - 24); g.lineTo(s.x + 24, GROUND); g.fill();
+  const W = cv.width, H = cv.height;
+  const sky = g.createLinearGradient(0, 0, 0, GROUND);
+  sky.addColorStop(0, '#150d33'); sky.addColorStop(1, '#3b1c63');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#ffffffcc';
+  for (const s of STARS) g.fillRect(((s.x - scroll * 0.05) % W + W) % W, s.y, s.r, s.r);
+  // colinas con parallax
+  g.fillStyle = '#2b1858'; g.beginPath(); g.moveTo(0, GROUND);
+  for (let x = 0; x <= W; x += 10) g.lineTo(x, GROUND - 30 - 16 * Math.sin((x + scroll * 0.15) / 38));
+  g.lineTo(W, GROUND); g.fill();
+  g.fillStyle = '#3a2272'; g.beginPath(); g.moveTo(0, GROUND);
+  for (let x = 0; x <= W; x += 10) g.lineTo(x, GROUND - 12 - 10 * Math.sin((x + scroll * 0.4) / 22 + 2));
+  g.lineTo(W, GROUND); g.fill();
+  // suelo de bloques que avanza
+  const off = scroll % 40;
+  for (let x = -off, i = Math.floor(scroll / 40); x < W; x += 40, i++) {
+    g.fillStyle = i % 2 ? '#2a2048' : '#231a3f'; g.fillRect(x, GROUND, 40, H - GROUND);
+    g.fillStyle = '#ffffff12'; g.fillRect(x, GROUND + 3, 1, H - GROUND);
   }
-  g.fillStyle = color('--text'); g.font = '16px system-ui'; g.textAlign = 'center';
-  g.fillText(t(...runMsg), cv.width / 2, 28);
+  g.fillStyle = '#b45cff'; g.fillRect(0, GROUND, W, 3);
+  g.fillStyle = '#ffffff55'; g.fillRect(0, GROUND, W, 1);
+  for (const s of game ? game.spikes : []) spike(s.x);
+  for (const p of parts) { g.globalAlpha = Math.max(0, 1 - p.age / p.life); g.fillStyle = p.c; g.fillRect(p.x, p.y, 4, 4); }
+  g.globalAlpha = 1;
+  if (!(game && game.over)) cube(PX, game ? game.y : GROUND - SIZE, game ? game.rot : 0);
+  g.textAlign = 'center'; g.font = 'bold 16px system-ui';
+  g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = '#000a'; g.fillStyle = '#fff';
+  const text = t(...runMsg);
+  g.strokeText(text, W / 2, 28); g.fillText(text, W / 2, 28);
+  g.textAlign = 'right'; g.font = '13px system-ui';
+  const record = `★ ${best}`;
+  g.strokeText(record, W - 10, 50); g.fillText(record, W - 10, 50);
 }
-function tick(t) {
-  if (!game) return;
-  const dt = Math.min((t - game.t) / 1000, 0.033);
-  game.t = t;
+// Sigue animando las partículas después de chocar
+function fx(from) {
+  let last = from;
+  const step = now => {
+    const dt = Math.min((now - last) / 1000, 0.033); last = now;
+    stepParts(dt); draw();
+    if (parts.length && game && game.over) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function tick(now) {
+  if (!game || game.over) return;
+  const dt = Math.min((now - game.t) / 1000, 0.033);
+  game.t = now;
   const speed = 220 + game.score * 6;
+  scroll += speed * dt;
   game.vy += 1500 * dt;
   game.y = Math.min(game.y + game.vy * dt, GROUND - SIZE);
-  if (game.y === GROUND - SIZE) game.vy = 0;
+  if (game.y < GROUND - SIZE) game.rot += dt * 5; // gira en el aire
+  else {
+    game.vy = 0;
+    const quarter = Math.PI / 2;
+    game.rot = Math.round(game.rot / quarter) * quarter; // aterriza plano
+    if (Math.random() < 0.6) parts.push({ x: PX + 2, y: GROUND - 3, vx: -speed * 0.4, vy: -30 - Math.random() * 40, age: 0, life: 0.35, c: '#ffb52e' });
+  }
   for (const s of game.spikes) {
     s.x -= speed * dt;
-    if (!s.done && s.x + 24 < PX) { s.done = true; game.score++; state.coins += 10; save(); }
+    if (!s.done && s.x + 24 < PX) { s.done = true; game.score++; state.coins += 10; save(); sound('point'); }
   }
   game.spikes = game.spikes.filter(s => s.x > -30);
   const last = game.spikes[game.spikes.length - 1];
@@ -344,19 +423,27 @@ function tick(t) {
   // colisión con margen para que el borde del pincho perdone un poco
   if (game.spikes.some(s => s.x + 18 > PX && s.x + 6 < PX + SIZE && game.y + SIZE > GROUND - 16)) {
     const score = game.score;
+    if (score > best) { best = score; setPref('demon-gacha-best', best); }
+    spawn(PX + SIZE / 2, game.y + SIZE / 2, 16, '#ffb52e', 230);
+    spawn(PX + SIZE / 2, game.y + SIZE / 2, 8, '#ffffff', 160);
+    sound('crash');
+    game = { over: true, at: now, y: game.y, spikes: game.spikes };
     draw('crash', score);
-    game = { over: true, at: t, y: game.y, spikes: game.spikes };
+    fx(now);
     return;
   }
+  stepParts(dt);
   draw('spikes', game.score);
   requestAnimationFrame(tick);
 }
 function jump() {
   if (!game || game.over) {
     if (game && performance.now() - game.at < 500) return;
-    game = { t: performance.now(), y: GROUND - SIZE, vy: 0, score: 0, spikes: [], next: 0 };
+    parts = []; scroll = 0;
+    game = { t: performance.now(), y: GROUND - SIZE, vy: 0, rot: 0, score: 0, spikes: [], next: 0 };
+    sound('tap');
     requestAnimationFrame(tick);
-  } else if (game.y >= GROUND - SIZE) game.vy = -470;
+  } else if (game.y >= GROUND - SIZE) { game.vy = -470; sound('jump'); }
 }
 cv.addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
 cv.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jump(); } });
