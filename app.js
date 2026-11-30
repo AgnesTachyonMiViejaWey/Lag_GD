@@ -154,6 +154,7 @@ function roll(minRarity = 0, maxRarity = RARITIES.length - 1) {
   const pool = pools[pick.i];
   return pool[Math.floor(Math.random() * pool.length)];
 }
+let lastHit = null; // última Legendaria o mejor, para que no salga dos veces seguidas
 function pull(n, cost, free = false) {
   accrue();
   if (online.loading || !levels.length || (free ? n < 1 || state.packs < n : state.coins < cost)) return;
@@ -165,12 +166,21 @@ function pull(n, cost, free = false) {
     let only = null;
     if (state.pity >= PITY - 1) only = 3;
     else if (n >= 10 && k === total - 1 && !out.some(o => rarityOf(o.l) >= 2)) only = 2;
-    const l = only === null ? roll() : roll(only, only), r = rarityOf(l);
+    let l = only === null ? roll() : roll(only, only);
+    const r = rarityOf(l);
+    if (r >= 3) {
+      // misma rareza (las probabilidades no cambian), pero otra carta
+      if (l.id === lastHit && pools[r].length > 1) {
+        const others = pools[r].filter(o => o.id !== lastHit);
+        l = others[Math.floor(Math.random() * others.length)];
+      }
+      lastHit = l.id;
+    }
     state.pity = r >= 3 ? 0 : state.pity + 1;
     const dup = state.cards[l.id] > 0;
     state.cards[l.id] = (state.cards[l.id] || 0) + 1;
     if (dup) state.coins += RARITIES[r].dup;
-    out.push({ l, dup, up: false }); // salen boca abajo
+    out.push({ l, dup, copies: state.cards[l.id], up: false }); // salen boca abajo
   }
   lastPull = out;
   showPull(); save(); album(); openPack(free);
@@ -186,7 +196,7 @@ function showPull() {
     img.src = 'demon.svg'; img.alt = '';
     back.append(img);
     const now = byId.get(item.l.id) || item.l;
-    const front = card(now, { tag: 'span', note: item.dup ? t('dup', RARITIES[rarityOf(now)].dup) : t('isNew') });
+    const front = card(now, { tag: 'span', note: item.dup ? t('dup', item.copies, RARITIES[rarityOf(now)].dup) : t('isNew') });
     const inner = el('span', 'inner');
     inner.append(back, front);
     flip.append(inner);
@@ -211,19 +221,33 @@ function count() {
   $('#counter').textContent = t('counter', lastPull.length / PER_PACK, up, lastPull.length);
   $('#skip').hidden = up === lastPull.length;
 }
-/* Holo: el brillo sigue al dedo o al ratón */
-const holoMove = e => {
-  const c = e.target.closest?.('.card');
-  if (!c) return;
-  const r = c.getBoundingClientRect();
+/* 3D y holo: la carta se inclina hacia el dedo o el ratón */
+const untilt = keep => document.querySelectorAll('.tilt').forEach(e => {
+  if (e === keep) return;
+  e.classList.remove('tilt');
+  e.querySelector('.card')?.classList.remove('touching');
+  e.classList.remove('touching');
+});
+const tiltMove = e => {
+  const box = e.target.closest?.('.flip') || e.target.closest?.('.card');
+  untilt(box);
+  if (!box || box.closest('#versus')) return;
+  const r = box.getBoundingClientRect();
+  const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+  const c = box.matches('.card') ? box : box.querySelector('.card');
+  box.classList.add('tilt');
+  box.style.setProperty('--rx', `${((.5 - y) * 26).toFixed(1)}deg`);
+  box.style.setProperty('--ry', `${((x - .5) * 26).toFixed(1)}deg`);
+  box.style.setProperty('--px', (x - .5).toFixed(2));
+  box.style.setProperty('--py', (y - .5).toFixed(2));
   c.classList.add('touching');
-  c.style.setProperty('--mx', `${Math.round((e.clientX - r.left) / r.width * 100)}%`);
-  c.style.setProperty('--my', `${Math.round((e.clientY - r.top) / r.height * 100)}%`);
+  c.style.setProperty('--mx', `${Math.round(x * 100)}%`);
+  c.style.setProperty('--my', `${Math.round(y * 100)}%`);
 };
-document.addEventListener('pointermove', holoMove, { passive: true });
-document.addEventListener('pointerdown', holoMove, { passive: true });
-['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () =>
-  document.querySelectorAll('.card.touching').forEach(c => c.classList.remove('touching')), { passive: true }));
+document.addEventListener('pointermove', tiltMove, { passive: true });
+document.addEventListener('pointerdown', tiltMove, { passive: true });
+['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () => untilt(), { passive: true }));
 
 /* Deslizar el sobre para abrirlo (Enter o espacio también sirven) */
 function swipe(button, open) {
@@ -344,11 +368,28 @@ function album() {
   $('#progress').textContent = t('progress', mine.length, levels.length);
   const q = $('#search').value.trim().toLowerCase(), f = $('#filter').value;
   const list = mine
-    .filter(l => l.name.toLowerCase().includes(q) && (f === '' || rarityOf(l) === +f))
+    .filter(l => l.name.toLowerCase().includes(q) &&
+      (f === '' || (f === 'dup' ? state.cards[l.id] > 1 : rarityOf(l) === +f)))
     .sort((a, b) => a.position - b.position);
-  $('#owned').replaceChildren(...list.slice(0, shown).map(l => card(l, { count: state.cards[l.id] })));
+  $('#owned').replaceChildren(...list.slice(0, shown).map(l => {
+    const c = card(l, { count: state.cards[l.id] });
+    if (state.cards[l.id] > 1) {
+      const b = el('button', 'tradeit', t('tradeIt'));
+      b.type = 'button';
+      b.onclick = () => tradeCard(l.id);
+      c.append(b);
+    }
+    return c;
+  }));
   if (!list.length) $('#owned').textContent = t(mine.length ? 'noMatch' : 'empty');
   $('#more').hidden = list.length <= shown;
+}
+
+// Desde el álbum: abre Tradeos con la carta repetida ya elegida
+function tradeCard(id) {
+  document.querySelector('nav button[data-tab="trades"]').click();
+  $('#give').value = id;
+  scrollTo(0, 0);
 }
 
 /* ---------- Minijuego: ¿cuál es más difícil? ---------- */
@@ -539,7 +580,7 @@ swipe($('#pull1'), () => pull(1, 100));
 $('#pull10').onclick = () => pull(10, 900);
 $('#daily').onclick = () => { if (state.daily < today()) { state.daily = today(); state.coins += 300; save(); toast('gotDaily'); } };
 $('#closeopen').onclick = () => $('#opening').close();
-$('#filter').append(new Option('', ''), ...RARITIES.map((r, i) => new Option('', i)));
+$('#filter').append(new Option('', ''), new Option('', 'dup'), ...RARITIES.map((r, i) => new Option('', i)));
 $('#search').oninput = $('#filter').onchange = () => { shown = 30; album(); };
 $('#more').onclick = () => { shown += 30; album(); };
 $('#export').onclick = () => { $('#savebox').value = JSON.stringify(state); $('#savebox').select(); };
@@ -558,7 +599,7 @@ function translate() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i]').forEach(e => e.textContent = t(e.dataset.i));
   document.querySelectorAll('[data-ph]').forEach(e => { e.placeholder = t(e.dataset.ph); e.setAttribute('aria-label', t(e.dataset.ph)); });
-  [...$('#filter').options].forEach(o => o.text = o.value === '' ? t('all') : rName(+o.value));
+  [...$('#filter').options].forEach(o => o.text = o.value === '' ? t('all') : o.value === 'dup' ? t('onlyDups') : rName(+o.value));
   $('#odds').replaceChildren(...RARITIES.map((r, i) => {
     const range = i === 0 ? t('range0') : i === RARITIES.length - 1 ? '#1' : `#${RARITIES[i + 1].max + 1}–${r.max}`;
     return el('li', '', `${rName(i)} (${range}): ${r.chance}%`);

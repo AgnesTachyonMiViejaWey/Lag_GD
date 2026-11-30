@@ -104,7 +104,7 @@ canvas{display:block;width:100%;background:var(--card);border:3px solid var(--in
 /* ---------- Cartas ---------- */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:12px;margin:14px 0}
 #owned .card{content-visibility:auto;contain-intrinsic-size:auto 220px}
-.card{--c:#9aa3b8;position:relative;display:flex;flex-direction:column;gap:3px;padding:6px 6px 8px;color:var(--text);text-align:left;overflow-wrap:anywhere;border:4px solid var(--c);border-radius:14px;outline:2px solid var(--ink);background:linear-gradient(color-mix(in srgb,var(--c) var(--tint),var(--card)),var(--card) 80%);animation:in .3s both}
+.card{--c:#9aa3b8;position:relative;display:flex;flex-direction:column;gap:3px;padding:6px 6px 8px;color:var(--text);text-align:left;overflow-wrap:anywhere;border:4px solid var(--c);border-radius:14px;outline:2px solid var(--ink);background:linear-gradient(color-mix(in srgb,var(--c) var(--tint),var(--card)),var(--card) 80%);animation:in .3s backwards;touch-action:pan-y;transition:transform .18s ease-out;box-shadow:0 6px 0 color-mix(in srgb,var(--c) 45%,#000)}
 .card .art{position:relative;aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden;border:2px solid var(--ink);border-radius:8px;font:400 2rem var(--display);color:#fff9;background:hsl(var(--h) 55% 28%)}
 .card .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .card strong{font-size:clamp(.85rem,3.7vw,1.1rem);line-height:1.15}
@@ -112,9 +112,9 @@ canvas{display:block;width:100%;background:var(--card);border:3px solid var(--in
 .card b.r{font-size:.8rem;color:color-mix(in srgb,var(--c) 55%,var(--text))}
 .card .count{position:absolute;top:2px;right:4px;z-index:1;padding:0 7px;border-radius:8px;background:var(--ink);color:#fff;font:800 .8rem var(--body)}
 .r0{--c:#9aa3b8}.r1{--c:#35a7ff}.r2{--c:#bc5cff}.r3{--c:#ffc928}.r4{--c:#ff4258}.r5{--c:#2bffc6}.r6{--c:#00e5ff}
-.card.r5{border-width:5px;box-shadow:0 0 18px #2bffc699}
+.card.r5{border-width:5px;box-shadow:0 6px 0 #0e7a60,0 0 18px #2bffc699}
 .card.r5 b.r::before{content:'💎 '}
-.card.r6{border-width:5px;border-color:transparent;background:linear-gradient(var(--card),var(--card)) padding-box,conic-gradient(#ff4258,#ffc928,#62e36b,#00e5ff,#bc5cff,#ff4258) border-box;box-shadow:0 0 22px #00e5ffaa}
+.card.r6{border-width:5px;border-color:transparent;background:linear-gradient(var(--card),var(--card)) padding-box,conic-gradient(#ff4258,#ffc928,#62e36b,#00e5ff,#bc5cff,#ff4258) border-box;box-shadow:0 6px 0 #5a2a9c,0 0 22px #00e5ffaa}
 .card.r6 b.r::before{content:'👑 '}
 /* Holo: brillo arcoíris en Legendaria o mejor; sigue al dedo (--mx, --my) */
 .card:is(.r3,.r4,.r5,.r6){isolation:isolate}
@@ -160,7 +160,7 @@ dialog{overflow-x:hidden}
 #anim.torn .peek{opacity:1;transform:translateY(-110px)}
 #anim.torn .body{transform:translateY(90px);opacity:0}
 #anim.torn .body::before{width:100%}
-@keyframes float{50%{transform:translateY(-8px) rotate(1.5deg)}}
+@keyframes float{0%,100%{transform:perspective(700px) rotateY(-16deg)}50%{transform:perspective(700px) rotateY(16deg) translateY(-10px)}}
 @keyframes finger{0%{transform:translateX(0);opacity:0}15%,75%{opacity:1}90%,100%{transform:translateX(calc(min(66vw,240px) * .68));opacity:0}}
 #counter{text-align:center;font-size:1.2rem}
 #opening #result,#opening #counter,#opening #skip,#opening #closeopen,#opening.reveal #anim{display:none}
@@ -188,6 +188,17 @@ dialog{overflow-x:hidden}
 @keyframes special{8%,24%{transform:rotate(-5deg) scale(.95)}16%,32%{transform:rotate(5deg) scale(1)}40%{transform:scale(.9)}62%{transform:scale(1.18)}82%{transform:scale(1.1)}}
 @keyframes rays{0%{opacity:0;transform:rotate(0) scale(.3)}25%,65%{opacity:.85}100%{opacity:0;transform:rotate(100deg) scale(1)}}
 @keyframes ring{0%{opacity:1;transform:scale(.9)}100%{opacity:0;transform:scale(1.35)}}
+
+/* ---------- 3D ---------- */
+.flip{touch-action:pan-y;transition:transform .18s ease-out}
+.flip .back{box-shadow:0 6px 0 #1d0c40}
+.grid .card.tilt,#opening #result .flip.tilt{z-index:2;transform:perspective(600px) rotateX(var(--rx)) rotateY(var(--ry)) scale(1.05)}
+.card .art img{transition:translate .18s,scale .18s}
+.card.tilt .art img,.flip.tilt .card .art img{scale:1.14;translate:calc(var(--px) * -10px) calc(var(--py) * -8px)}
+.tradeit{width:100%;margin-top:auto;padding:5px 6px;font-size:.85rem;position:relative;z-index:3}
+.hero{filter:drop-shadow(7px 12px 0 #0006)}
+.hero .pack:enabled{animation:sway 5s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:perspective(700px) rotateY(-18deg) rotateX(5deg)}50%{transform:perspective(700px) rotateY(18deg) rotateX(-3deg)}}
 
 /* ---------- Avisos ---------- */
 #toasts{position:fixed;z-index:30;top:max(8px,env(safe-area-inset-top));left:12px;right:12px;display:flex;flex-direction:column;gap:10px;max-width:440px;margin:auto;pointer-events:none}

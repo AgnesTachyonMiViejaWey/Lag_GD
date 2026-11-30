@@ -158,7 +158,7 @@ function render() {
   const chosen = $('#give').value;
   $('#give').replaceChildren(...Object.entries(state.cards)
     .map(([id, n]) => [byId.get(id), n]).filter(([l]) => l)
-    .sort((a, b) => a[0].position - b[0].position)
+    .sort((a, b) => (b[1] > 1) - (a[1] > 1) || a[0].position - b[0].position) // repetidas primero
     .map(([l, n]) => new Option(`${label(l)} ×${n}`, l.id)));
   if (state.cards[chosen]) $('#give').value = chosen;
   $('#offer').disabled = busy;
