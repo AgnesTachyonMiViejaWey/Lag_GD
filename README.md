@@ -7,6 +7,8 @@ Idiomas: español e inglés. Tema claro y oscuro. Miniaturas de [AREDL Thumbnail
 
 Dirección: https://temudemongacha.github.io/TemuDemonGacha/
 
+Sobres gratis: 1 cada 10 minutos, hasta 10 acumulados.
+
 ## Rarezas
 | Rareza | Posición | Probabilidad |
 |---|---|---|

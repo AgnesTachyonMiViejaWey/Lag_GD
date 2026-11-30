@@ -109,6 +109,13 @@ dialog::backdrop{background:#000b;backdrop-filter:blur(6px)}
 
 @media (prefers-reduced-motion:reduce){#coins.bump,#daily:enabled,.packwrap,.pack::after{animation:none}#drawer,#scrim{transition:none}}
 
+/* Contador de sobres gratis */
+.counter{margin:12px 0;padding:12px 16px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+.counter div{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--display);letter-spacing:.04em}
+.counter b{font-weight:400;font-size:1.7rem;color:var(--link);font-variant-numeric:tabular-nums}
+.counter progress{display:block;width:100%;height:10px;margin:6px 0;accent-color:var(--accent)}
+.counter #freeinfo{margin:0;font-size:.85rem}
+
 /* La cabecera no se encima en pantallas angostas */
 .brand{flex:1 1 0}
 h1{min-width:0;white-space:normal;line-height:1.05;font-size:clamp(1.05rem,5vw,1.55rem)}

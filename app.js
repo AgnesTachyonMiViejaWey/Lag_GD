@@ -26,16 +26,17 @@ const rName = r => t('rarities')[r];
 let statusMsg = ['loading'], lastPull = [], lastVs = null;
 // online.js asigna estos ganchos cuando hay sesión de Google
 const online = { save: null, render() {} };
+// La línea de estado solo aparece mientras carga o si falla
 function showStatus() {
-  const [key, arg] = statusMsg;
-  const text = key === 'live' ? t(key, arg.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })) : t(key, arg);
-  $('#status').textContent = levels.length ? `${text} · ${levels.length} demons · Top 1: ${levels[0].name}` : text;
+  const [key] = statusMsg;
+  $('#status').hidden = key !== 'loading' && key !== 'failed';
+  $('#status').textContent = $('#status').hidden ? '' : t(key);
 }
 let levels = [], byId = new Map(), pools = [], shown = 60;
 
 const FREE_START = 10;           // sobres gratis al empezar
 const FREE_EVERY = 10 * 60000;   // luego, 1 cada 10 minutos
-const FREE_CAP = 20;             // máximo acumulado
+const FREE_CAP = 10;             // máximo acumulado
 const fresh = () => ({ coins: 1000, cards: {}, pity: 0, daily: '', packs: FREE_START, packAt: Date.now() });
 function clean(s) {
   if (!s || !Number.isFinite(s.coins) || typeof s.cards !== 'object' || !s.cards) return null;
@@ -249,7 +250,10 @@ function freeButtons() {
   $('#freeall').textContent = t('freeAll', n);
   const s = Math.max(0, Math.ceil((state.packAt + FREE_EVERY - Date.now()) / 1000));
   const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  $('#freeinfo').textContent = state.packs >= FREE_CAP ? t('freeFull', FREE_CAP) : t('freeInfo', state.packs, clock);
+  const full = state.packs >= FREE_CAP;
+  $('#packnum').textContent = `${state.packs}/${FREE_CAP}`;
+  $('#freeinfo').textContent = full ? t('freeFull') : t('freeInfo', clock);
+  $('#packbar').value = full ? 1 : 1 - s * 1000 / FREE_EVERY;
 }
 function header() {
   freeButtons();
