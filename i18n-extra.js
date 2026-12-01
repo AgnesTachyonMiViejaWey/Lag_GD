@@ -8,6 +8,12 @@ Object.assign(STRINGS.es, {
   redeemed: (p, c) => `¡Recibiste ${[c && `${c} monedas`, p && `${p} sobres`].filter(Boolean).join(' y ')}!`,
   fan: 'Proyecto fan, sin relación con RobTop ni AREDL. Ícono de Extreme Demon © RobTop Games.',
   sound: '🔊 Sonido',
+  retry: 'Reintentar', sChecking: 'Comprobando tu sesión…', sLoading: 'Cargando tu cuenta…',
+  sSlow: 'Está tardando más de lo normal. Revisa tu conexión.',
+  sError: c => `No se pudo cargar tu cuenta. Tu sesión sigue iniciada y no se cambió nada. (${c})`,
+  sOffline: c => `No se pudo comprobar tu sesión. Revisa tu conexión. (${c})`,
+  adminLost: 'Ya no tienes permisos de administrador.',
+  adminDenied: 'Firebase rechazó la acción: tu cuenta no tiene permiso de administrador.',
 });
 Object.assign(STRINGS.en, {
   coinsEach: 'Coins it gives',
@@ -17,4 +23,10 @@ Object.assign(STRINGS.en, {
   redeemed: (p, c) => `You got ${[c && `${c} coins`, p && `${p} packs`].filter(Boolean).join(' and ')}!`,
   fan: 'Fan project, not affiliated with RobTop or AREDL. Extreme Demon icon © RobTop Games.',
   sound: '🔊 Sound',
+  retry: 'Try again', sChecking: 'Checking your session…', sLoading: 'Loading your account…',
+  sSlow: 'This is taking longer than usual. Check your connection.',
+  sError: c => `Your account could not be loaded. You are still signed in and nothing was changed. (${c})`,
+  sOffline: c => `Your session could not be checked. Check your connection. (${c})`,
+  adminLost: 'You no longer have admin permissions.',
+  adminDenied: 'Firebase rejected the action: your account does not have admin permission.',
 });

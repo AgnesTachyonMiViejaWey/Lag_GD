@@ -5,6 +5,7 @@ let user = null, fb = null, db = null, auth = null;
 let rev = 0, dirty = false, timer = 0, queue = Promise.resolve();
 let mine = [], done = [], market = [], unsubs = [], busy = false;
 let isAdmin = false, codes = [];
+let adminSub = null, codesSub = null, turn = 0; // turn descarta cargas de sesiones anteriores
 
 const say = (...msg) => toast(...msg);
 // código de Firebase más el paso que falló, para poder diagnosticar
@@ -16,7 +17,7 @@ const fail = (step, e) => {
 const userRef = () => fb.doc(db, 'users', user.uid);
 // Todas las escrituras van en fila para que no se pisen entre sí
 const enqueue = job => (queue = queue.then(job).catch(e => {
-  const known = ['noCard', 'gone', 'conflict', 'noCode', 'usedUp', 'already', 'exists'];
+  const known = ['noCard', 'gone', 'conflict', 'noCode', 'usedUp', 'already', 'exists', 'adminDenied'];
   if (known.includes(e.message)) say(e.message);
   else fail('save', e);
 }));
@@ -216,7 +217,7 @@ function createCode() {
   if (!validCode(code)) return say('badFormat');
   const inRange = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
   if (!inRange(packs, 0, 1000) || !inRange(coins, 0, 1000000) || !inRange(maxUses, 1, 100000) || packs + coins < 1) return say('badNumbers');
-  act(async () => {
+  adminAct(async () => {
     const ref = fb.doc(db, 'codes', code);
     await fb.runTransaction(db, async tx => {
       if ((await tx.get(ref)).exists()) throw new Error('exists');
@@ -225,7 +226,7 @@ function createCode() {
     $('#newcode').value = '';
   }, ['created', code]);
 }
-const removeCode = c => act(() => fb.deleteDoc(fb.doc(db, 'codes', c.id)), ['deleted']);
+const removeCode = c => adminAct(() => fb.deleteDoc(fb.doc(db, 'codes', c.id)), ['deleted']);
 function ticket(c) {
   const box = row(c, t('codeLine', c.id, c.packs || 0, c.coins || 0, c.uses, c.maxUses), 'delete', removeCode);
   box.className = 'ticket';
@@ -236,17 +237,50 @@ function ticket(c) {
   return box;
 }
 
-async function checkAdmin(u) {
-  try {
-    const found = await fb.runTransaction(db, async tx => (await tx.get(fb.doc(db, 'admins', u.uid))).exists());
-    if (!found || user !== u) return;
-    isAdmin = true;
-    unsubs.push(fb.onSnapshot(fb.collection(db, 'codes'), snap => {
-      codes = snap.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => b.created - a.created);
-      render();
-    }, e => fail('codes', e)));
-    render();
-  } catch (e) { fail('admin', e); }
+/* Administrador: la fuente de verdad son las reglas de Firebase. El panel solo se muestra
+   mientras existe admins/{uid} Y el servidor deja listar los códigos. */
+function setAdmin(allowed, list = []) {
+  const lost = isAdmin && !allowed;
+  isAdmin = allowed; codes = list;
+  if (lost) say('adminLost');
+  render();
+}
+function dropCodes() { codesSub?.(); codesSub = null; }
+function stopAdmin() { adminSub?.(); adminSub = null; dropCodes(); }
+function listenCodes(u) {
+  if (codesSub) return;
+  codesSub = fb.onSnapshot(fb.collection(db, 'codes'), { includeMetadataChanges: true }, snap => {
+    if (user !== u || snap.metadata?.fromCache) return; // solo vale lo que confirma el servidor
+    setAdmin(true, snap.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => b.created - a.created));
+  }, e => {
+    if (user !== u) return;
+    codesSub = null;
+    setAdmin(false);
+    if (e.code !== 'permission-denied') fail('codes', e);
+  });
+}
+// Se llama al entrar, al abrir Códigos, al volver a la pestaña y si Firebase rechaza algo
+function watchAdmin(u) {
+  stopAdmin();
+  adminSub = fb.onSnapshot(fb.doc(db, 'admins', u.uid), { includeMetadataChanges: true }, snap => {
+    if (user !== u || snap.metadata?.fromCache) return;
+    if (snap.exists()) listenCodes(u);
+    else { dropCodes(); setAdmin(false); }
+  }, e => {
+    if (user !== u) return;
+    stopAdmin(); setAdmin(false);
+    if (e.code !== 'permission-denied') fail('admin', e);
+  });
+}
+function adminAct(job, message) {
+  act(async () => {
+    try { await job(); }
+    catch (e) {
+      if (e.code !== 'permission-denied') throw e;
+      if (user) watchAdmin(user); // comprobar de nuevo qué permisos quedan
+      throw new Error('adminDenied');
+    }
+  }, message);
 }
 
 function watch() {
@@ -264,40 +298,53 @@ function watch() {
 }
 
 async function onUser(u) {
-  online.loading = true; header();
-  try { await loadUser(u); }
-  finally { online.loading = false; header(); }
+  const mineTurn = ++turn;
+  session(u ? 'loading' : 'checking');
+  if ($('#opening').open) $('#opening').close();
+  $('#authbox').hidden = true;
+  try {
+    await loadUser(u, mineTurn);
+  } catch (e) {
+    if (mineTurn !== turn) return;
+    console.error('profile', e);
+    session('error', e.code || e.message);
+    return;
+  }
+  if (mineTurn !== turn) return;
+  session('ready');
+  header(); render();
 }
-async function loadUser(u) {
+async function loadUser(u, mineTurn) {
   unsubs.forEach(f => f()); unsubs = []; mine = []; done = []; market = [];
+  stopAdmin();
   clearTimeout(timer); online.save = null; user = null;
   isAdmin = false; codes = [];
+  render();
   if (!u) {
-    // volver a la partida de invitado
+    // sin sesión confirmada: volver a la partida de invitado
     let guest = null;
     try { guest = clean(JSON.parse(pref(KEY))); } catch {}
     adopt(guest || fresh());
     return;
   }
-  try {
-    const ref = fb.doc(db, 'users', u.uid);
-    let migrated = false;
-    const data = await fb.runTransaction(db, async tx => {
-      const snap = await tx.get(ref);
-      migrated = !snap.exists();
-      if (!migrated) return snap.data();
-      // si la partida de invitado ya pasó a otra cuenta, la nueva empieza de cero
-      let moved = false;
-      try { moved = JSON.parse(pref(KEY)).moved; } catch {}
-      const first = { ...(moved ? fresh() : state), rev: 1 };
-      tx.set(ref, first);
-      return first;
-    });
-    // la partida de invitado pasa a la cuenta, así no se duplica en otra
-    if (migrated) setPref(KEY, JSON.stringify({ ...fresh(), coins: 0, packs: 0, daily: today(), moved: true }));
-    user = u; online.save = scheduleSave;
-    adopt(data); watch(); checkAdmin(u);
-  } catch (e) { fail('profile', e); }
+  const ref = fb.doc(db, 'users', u.uid);
+  let migrated = false;
+  const data = await fb.runTransaction(db, async tx => {
+    const snap = await tx.get(ref);
+    migrated = !snap.exists();
+    if (!migrated) return snap.data();
+    // si la partida de invitado ya pasó a otra cuenta, la nueva empieza de cero
+    let guest = null, moved = false;
+    try { const saved = JSON.parse(pref(KEY)); moved = saved.moved; guest = clean(saved); } catch {}
+    const first = { ...(moved ? fresh() : guest || fresh()), rev: 1 };
+    tx.set(ref, first);
+    return first;
+  });
+  // la partida de invitado pasa a la cuenta, así no se duplica en otra
+  if (migrated) setPref(KEY, JSON.stringify({ ...fresh(), coins: 0, packs: 0, daily: today(), moved: true }));
+  if (mineTurn !== turn) return; // la sesión cambió mientras cargaba
+  user = u; online.save = scheduleSave;
+  adopt(data); watch(); watchAdmin(u);
 }
 
 const ERRORS = {
@@ -339,7 +386,7 @@ function wireAuth(a) {
 online.render = () => { render(); collect(); };
 // El botón de arriba abre el formulario o cierra la sesión
 $('#auth').onclick = async () => {
-  if (!user) { $('#authbox').hidden = !$('#authbox').hidden; return; }
+  if (!user) { $('#authbox').hidden = !$('#authbox').hidden; scrollTo({ top: 0 }); return; }
   try { clearTimeout(timer); await enqueue(push); await auth.signOut(); }
   catch (e) { fail('logout', e); }
 };
@@ -354,8 +401,15 @@ if (window.FIREBASE_CONFIG) {
     $('#offer').onclick = offer;
     $('#redeem').onclick = redeem;
     $('#create').onclick = createCode;
-    a.onAuthStateChanged(auth, onUser);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) enqueue(push); });
+    online.signedIn = () => Boolean(auth.currentUser);
+    online.retry = () => (auth.currentUser ? onUser(auth.currentUser) : location.reload());
+    $('#slogout').onclick = () => auth.signOut().catch(e => fail('logout', e));
+    a.onAuthStateChanged(auth, onUser, e => session('offline', e.code || e.message));
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) enqueue(push);
+      else if (user) watchAdmin(user);
+    });
+    document.querySelector('nav button[data-tab="codes"]').addEventListener('click', () => { if (user) watchAdmin(user); });
     render();
-  } catch (e) { online.loading = false; header(); fail('init', e); }
+  } catch (e) { console.error('init', e); session('offline', e.code || e.message); }
 }

@@ -29,7 +29,32 @@ let statusMsg = ['loading'], lastPull = [], lastVs = null;
 // online.js asigna estos ganchos cuando hay sesión de Google
 // loading: aún no se sabe si hay sesión; abrir ahora se perdería al cargar la cuenta
 const online = { save: null, render() {}, loading: Boolean(window.FIREBASE_CONFIG) };
-setTimeout(() => { online.loading = false; }, 10000); // sin conexión: dejar jugar
+/* Estado de la sesión: checking | loading | error | offline | ready.
+   Hasta "ready" no se muestra el juego ni se puede abrir nada. */
+const SLOW_AFTER = 12000;
+let sessionState = ['checking'], slowTimer = 0;
+function session(state, detail) {
+  sessionState = [state, detail];
+  online.loading = state !== 'ready';
+  document.documentElement.dataset.session = state;
+  clearTimeout(slowTimer);
+  if (state === 'checking' || state === 'loading') {
+    // si no responde, se ofrece reintentar; se sigue esperando, sin pasar a invitado
+    slowTimer = setTimeout(() => { sessionState = [state, 'slow']; showSession(); }, SLOW_AFTER);
+  }
+  if (state !== 'ready' && typeof game !== 'undefined' && game && !game.over) { game = null; draw('start'); }
+  showSession();
+}
+function showSession() {
+  const [state, detail] = sessionState;
+  if (state === 'ready') return;
+  const failed = state === 'error' || state === 'offline', slow = detail === 'slow';
+  $('#sessionmsg').textContent = failed ? t(state === 'error' ? 'sError' : 'sOffline', detail)
+    : t(slow ? 'sSlow' : state === 'loading' ? 'sLoading' : 'sChecking');
+  $('#session').classList.toggle('stopped', failed);
+  $('#sretry').hidden = !failed && !slow;
+  $('#slogout').hidden = !(online.signedIn?.() && (failed || slow));
+}
 // La línea de estado solo aparece mientras carga o si falla
 function showStatus() {
   const [key] = statusMsg;
@@ -67,6 +92,7 @@ function movedGuest() {
   try { return Boolean(JSON.parse(pref(KEY)).moved); } catch { return false; }
 }
 function save() {
+  if (online.loading) return;
   if (online.save) online.save();
   else setPref(KEY, JSON.stringify({ ...state, moved: movedGuest() }));
   header();
@@ -319,7 +345,7 @@ function skip() {
   pack.onclick = e => { if (e.detail === 0) tear(); }; // teclado
 })();
 /* Notificación estilo celular */
-const BAD = ['netError', 'denied', 'badCode', 'noCard', 'gone', 'conflict', 'noCode', 'usedUp', 'already', 'exists', 'badFormat', 'badNumbers', 'pickBoth', 'needEmail', 'needPass', 'needName', 'emailUsed', 'badLogin'];
+const BAD = ['netError', 'denied', 'badCode', 'noCard', 'gone', 'conflict', 'noCode', 'usedUp', 'already', 'exists', 'badFormat', 'badNumbers', 'pickBoth', 'needEmail', 'needPass', 'needName', 'emailUsed', 'badLogin', 'adminLost', 'adminDenied'];
 function toast(key, ...args) {
   const text = t(key, ...args);
   const box = $('#toasts');
@@ -569,6 +595,7 @@ cv.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== b.dataset.tab);
+  $('#authbox').hidden = true;
   if (b.dataset.tab !== 'games' && game && !game.over) { game = null; draw('start'); }
   album(); online.render();
 });
@@ -580,6 +607,8 @@ swipe($('#pull1'), () => pull(1, 100));
 $('#pull10').onclick = () => pull(10, 900);
 $('#daily').onclick = () => { if (state.daily < today()) { state.daily = today(); state.coins += 300; save(); toast('gotDaily'); } };
 $('#closeopen').onclick = () => $('#opening').close();
+$('#authclose').onclick = () => { $('#authbox').hidden = true; };
+$('#sretry').onclick = () => (online.retry ? online.retry() : location.reload());
 $('#filter').append(new Option('', ''), new Option('', 'dup'), ...RARITIES.map((r, i) => new Option('', i)));
 $('#search').oninput = $('#filter').onchange = () => { shown = 30; album(); };
 $('#more').onclick = () => { shown += 30; album(); };
@@ -605,7 +634,7 @@ function translate() {
     return el('li', '', `${rName(i)} (${range}): ${r.chance}%`);
   }));
   $('#lang').textContent = t('otherLang');
-  themeLabel(); header(); showStatus(); showVs(); showPull(); draw(); online.render();
+  themeLabel(); header(); showStatus(); showSession(); showVs(); showPull(); draw(); online.render();
   if (levels.length) album();
 }
 $('#lang').onclick = () => { lang = lang === 'es' ? 'en' : 'es'; setPref('demon-gacha-lang', lang); translate(); };
@@ -617,5 +646,6 @@ $('#theme').onclick = () => {
 lightQuery.addEventListener('change', () => { themeLabel(); draw(); });
 
 translate(); setPref(KEY, JSON.stringify({ ...state, moved: movedGuest() })); refresh();
+session(window.FIREBASE_CONFIG ? 'checking' : 'ready');
 setInterval(refresh, REFRESH_MS);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); header(); } });

@@ -16,6 +16,18 @@ h2{margin:14px 0 6px;font-size:1.5rem;line-height:1.2}
 a{color:var(--link)}
 .muted,#status,footer{color:var(--muted);font-size:.85rem}
 #status{text-align:center}
+/* ---------- Sesión: pantalla neutral hasta saber quién eres ---------- */
+#session{display:none}
+html:not([data-session=ready]) #session{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:60dvh;text-align:center}
+html:not([data-session=ready]) :is(main,footer,#authbox,#status){display:none!important}
+html:not([data-session=ready]) :is(#menubtn,#coins){visibility:hidden}
+html:not([data-session=ready]) :is(#drawer,#scrim){display:none}
+#session img{width:110px;animation:wait 1.2s ease-in-out infinite}
+#session.stopped img{animation:none;filter:saturate(.4)}
+#session p{max-width:32ch;margin:0}
+html[data-session=ready] main{animation:appear .25s ease-out}
+@keyframes wait{50%{transform:scale(1.08) translateY(-6px)}}
+@keyframes appear{from{opacity:0}}
 footer{text-align:center;padding-top:24px}
 
 /* ---------- Controles ---------- */

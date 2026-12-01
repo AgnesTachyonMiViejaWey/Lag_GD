@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-session="checking">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -12,7 +12,7 @@
 <!-- Las fuentes cargan sin bloquear la página; si fallan, se usa la fuente del sistema -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;800&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/barnacle-boy" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <header>
@@ -40,6 +40,7 @@
   </div>
 </aside>
 <form id="authbox" hidden>
+  <button type="button" id="authclose" class="wide" data-i="close"></button>
   <p id="authnote" class="muted"></p>
   <button type="button" id="google" class="wide" data-i="google"></button>
   <input id="email" type="email" class="wide" autocomplete="email" data-ph="email">
@@ -49,6 +50,13 @@
   <button type="button" id="reset" class="wide" data-i="reset"></button>
 </form>
 <p id="status"></p>
+<!-- Pantalla neutral mientras se confirma la sesión: no se muestra ni "invitado" ni cuenta -->
+<div id="session" role="status" aria-live="polite">
+  <img src="demon.svg" alt="">
+  <p id="sessionmsg"></p>
+  <button id="sretry" type="button" class="big" data-i="retry" hidden></button>
+  <button id="slogout" type="button" data-i="logout" hidden></button>
+</div>
 
 <main>
   <section id="shop">
@@ -157,12 +165,12 @@
 </dialog>
 <div id="toasts" role="status" aria-live="polite"></div>
 <footer><span data-i="data"></span> <a href="https://aredl.net">All Rated Extreme Demons List</a>. <span data-i="fan"></span></footer>
-<script src="firebase-config.js?v=12"></script>
-<script src="i18n.js?v=12"></script>
-<script src="i18n-extra.js?v=12"></script>
-<script src="sfx.js?v=12"></script>
-<script src="app.js?v=12"></script>
-<script src="ui.js?v=12"></script>
-<script type="module" src="online.js?v=12"></script>
+<script src="firebase-config.js?v=14"></script>
+<script src="i18n.js?v=14"></script>
+<script src="i18n-extra.js?v=14"></script>
+<script src="sfx.js?v=14"></script>
+<script src="app.js?v=14"></script>
+<script src="ui.js?v=14"></script>
+<script type="module" src="online.js?v=14"></script>
 </body>
 </html>
