@@ -31,7 +31,7 @@ export default {
 
       if (pathname === '/s0/seed') { // jugador de prueba; nunca sobrescribe uno existente
         if (!cfg.allowSeed) return reply(403, { error: 'seedOff' }, cors);
-        try { await db.commit([[`s0_users/${uid}`, { packs: 100, coins: 0, pity: 0, lastHit: '', requests: '[]' }]], undefined, { create: true }); }
+        try { await db.commit([[`s0_users/${uid}`, { packs: 100, coins: 0, pity: 0, lastHit: '', requests: '[]' }, null]]); }
         catch (e) { if (e instanceof Contention) return reply(409, { error: 'exists' }, cors); throw e; }
         return reply(200, { ok: true }, cors);
       }

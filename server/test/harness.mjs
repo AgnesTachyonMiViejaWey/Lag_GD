@@ -14,32 +14,29 @@ export const env = {
   ALLOWED_ORIGIN: 'http://localhost:8000', S0_ALLOW_SEED: '1',
 };
 
-/* ---------- Firestore simulado (concurrencia optimista) ---------- */
-export const fake = { docs: new Map(), txs: new Map(), failCommit: false, n: 0 };
+/* ---------- Firestore simulado (versiones por documento) ---------- */
+export const fake = { docs: new Map(), failCommit: false, loseReply: false, n: 0 };
 const pause = () => new Promise(r => setTimeout(r, Math.random() * 3));
 async function fakeFirestore(url, init) {
   await pause();
   const method = url.slice(url.lastIndexOf(':') + 1), body = JSON.parse(init.body);
   const ok = data => new Response(JSON.stringify(data));
   const fail = (status, code) => new Response(JSON.stringify({ error: { status: code } }), { status });
-  if (method === 'beginTransaction') { const id = `t${++fake.n}`; fake.txs.set(id, new Map()); return ok({ transaction: id }); }
-  if (method === 'rollback') { fake.txs.delete(body.transaction); return ok({}); }
   if (method === 'batchGet') {
-    const tx = body.transaction && fake.txs.get(body.transaction);
     return ok(body.documents.map(name => {
       const d = fake.docs.get(name);
-      if (tx && !tx.has(name)) tx.set(name, d?.version || 0);
-      return d ? { found: { name, fields: structuredClone(d.fields) } } : { missing: name };
+      return d ? { found: { name, fields: structuredClone(d.fields), updateTime: String(d.version) } } : { missing: name };
     }));
   }
   if (method === 'commit') {
     if (fake.failCommit) return fail(500, 'INTERNAL');
-    const tx = body.transaction ? fake.txs.get(body.transaction) : null;
-    if (body.transaction && !tx) return fail(400, 'INVALID_ARGUMENT');
-    fake.txs.delete(body.transaction);
-    for (const [name, v] of tx || []) if ((fake.docs.get(name)?.version || 0) !== v) return fail(409, 'ABORTED');
-    for (const w of body.writes) if (w.currentDocument?.exists === false && fake.docs.has(w.update.name)) return fail(409, 'ALREADY_EXISTS');
+    for (const w of body.writes) {
+      const d = fake.docs.get(w.update.name), want = w.currentDocument;
+      if (want?.exists === false && d) return fail(409, 'ALREADY_EXISTS');
+      if (want?.updateTime && String(d?.version) !== want.updateTime) return fail(400, 'FAILED_PRECONDITION');
+    }
     for (const w of body.writes) fake.docs.set(w.update.name, { fields: structuredClone(w.update.fields), version: ++fake.n });
+    if (fake.loseReply) { fake.loseReply = false; return fail(409, 'ABORTED'); } // se guardó, pero se pierde la respuesta
     return ok({});
   }
   return fail(404, 'NOT_FOUND');
@@ -73,7 +70,7 @@ export async function start() {
 }
 export const stop = () => server?.close();
 export async function reset() {
-  fake.docs.clear(); fake.txs.clear(); fake.failCommit = false;
+  fake.docs.clear(); fake.failCommit = fake.loseReply = false;
   if (EMULATOR) await realFetch(`http://${EMULATOR}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
 }
 

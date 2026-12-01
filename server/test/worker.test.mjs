@@ -12,7 +12,7 @@ async function player(uid) {
   assert.equal((await h.call('/s0/seed', { tok })).status, 200);
   return tok;
 }
-const user = async uid => (await h.db().get([`s0_users/${uid}`])).get(`s0_users/${uid}`);
+const user = async uid => (await h.db().get([`s0_users/${uid}`])).get(`s0_users/${uid}`).data;
 
 /* Comprueba en la base de datos: series 1..N sin huecos ni repetidas, cartas en su dueño y sobres exactos */
 async function invariants(results) { // [{ uid, packs, cards }] solo las entregas aceptadas
@@ -23,7 +23,7 @@ async function invariants(results) { // [{ uid, packs, cards }] solo las entrega
     const paths = [...new Set(levels.map(id => `s0_users/${uid}/inv/${chunkOf(id)}`))];
     const chunks = await store.get(paths);
     const owned = new Set();
-    for (const d of chunks.values()) for (const [id, list] of Object.entries(JSON.parse(d?.data || '{}'))) for (const s of list) {
+    for (const { data: d } of chunks.values()) for (const [id, list] of Object.entries(JSON.parse(d?.data || '{}'))) for (const s of list) {
       const serial = parseInt(s, 10), key = `${id}#${serial}`;
       assert.ok(!seen.has(key), `serie repetida ${key}`); seen.set(key, uid); owned.add(key + (s.endsWith('h') ? 'h' : ''));
       copies++;
@@ -36,7 +36,7 @@ async function invariants(results) { // [{ uid, packs, cards }] solo las entrega
   const counters = await store.get(levels.map(id => `s0_counters/${id}`));
   for (const id of levels) {
     const serials = [...seen.keys()].filter(k => k.startsWith(`${id}#`)).map(k => +k.split('#')[1]).sort((a, b) => a - b);
-    assert.equal(counters.get(`s0_counters/${id}`).last, serials.length, `contador de ${id}`);
+    assert.equal(counters.get(`s0_counters/${id}`).data.last, serials.length, `contador de ${id}`);
     assert.deepEqual(serials, serials.map((_, i) => i + 1), `huecos en ${id}`);
   }
   return { copies, levels: levels.length };
@@ -100,7 +100,7 @@ test('abrir: series desde 1, saldo exacto y sin sobres no se escribe nada', asyn
   await invariants(all);
 });
 
-test('idempotencia: repetir la misma petición a la vez entrega una sola vez', async () => {
+test('idempotencia: repetir la misma petición a la vez entrega una sola vez', { timeout: 120000 }, async () => {
   const tok = await player('ana'), id = rid();
   const rs = await Promise.all(Array.from({ length: 8 }, () => h.open(tok, 2, id)));
   assert.deepEqual(rs.map(r => r.status), Array(8).fill(200));
@@ -110,7 +110,7 @@ test('idempotencia: repetir la misma petición a la vez entrega una sola vez', a
   await invariants([{ uid: 'ana', packs: 2, cards: rs[0].data.cards }]);
 });
 
-test('gasto doble: 10 peticiones a la vez con saldo para 4', async () => {
+test('gasto doble: 10 peticiones a la vez con saldo para 4', { timeout: 180000 }, async () => {
   const tok = await player('ana');
   const spent = [];
   for (let i = 0; i < 9; i++) spent.push({ uid: 'ana', packs: 10, cards: (await h.open(tok, 10, rid())).data.cards });
@@ -143,6 +143,14 @@ test('fallo al guardar: no se descuenta ni se entrega nada', onlyFake, async () 
   h.fake.failCommit = false;
   assert.equal((await user('ana')).packs, 100);
   assert.equal(h.fake.docs.size, 1);
+});
+
+test('respuesta perdida después de guardar: no entrega dos veces', onlyFake, async () => {
+  const tok = await player('ana');
+  h.fake.loseReply = true;
+  const r = await h.open(tok, 2, rid());
+  assert.equal(r.status, 200); assert.equal(r.data.replayed, true);
+  await invariants([{ uid: 'ana', packs: 2, cards: r.data.cards }]);
 });
 
 // Máximo choque: un solo nivel por rareza (solo se puede forzar con S0_TINY_POOLS)
