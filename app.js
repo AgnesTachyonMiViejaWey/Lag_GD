@@ -14,6 +14,7 @@ const RARITIES = [
   { max: 1,        chance: 0.02, dup: 500 }, // solo el top 1 actual
 ];
 const SPECIAL = 4; // desde Mítica
+const HOLO_CHANCE = 5; // % de que una carta de cualquier rareza salga holo
 const PITY = 60;       // cartas sin Legendaria o mejor antes de garantizarla
 const PER_PACK = 5;    // cartas por sobre
 const MAX_OPEN = 100;  // sobres que se abren de una vez (para no trabar el celular)
@@ -41,15 +42,18 @@ let levels = [], byId = new Map(), pools = [], shown = 30;
 const FREE_START = 10;           // sobres gratis al empezar
 const FREE_EVERY = 10 * 60000;   // luego, 1 cada 10 minutos
 const FREE_CAP = 10;             // máximo acumulado
-const fresh = () => ({ coins: 1000, cards: {}, pity: 0, daily: '', packs: FREE_START, packAt: Date.now() });
+const fresh = () => ({ coins: 1000, cards: {}, holo: {}, pity: 0, daily: '', packs: FREE_START, packAt: Date.now() });
 function clean(s) {
   if (!s || !Number.isFinite(s.coins) || typeof s.cards !== 'object' || !s.cards) return null;
   const cards = {};
   for (const [id, n] of Object.entries(s.cards)) if (Number.isInteger(n) && n > 0) cards[id] = n;
+  // holo = cuántas de esas copias son holo
+  const holo = {};
+  for (const [id, n] of Object.entries(s.holo || {})) if (Number.isInteger(n) && n > 0 && cards[id]) holo[id] = Math.min(n, cards[id]);
   // las partidas anteriores no tenían sobres gratis: reciben los iniciales
   const packs = Number.isInteger(s.packs) ? Math.max(s.packs, 0) : FREE_START;
   const packAt = Number.isFinite(s.packAt) ? Math.min(s.packAt, Date.now()) : Date.now();
-  return { coins: Math.max(0, Math.floor(s.coins)), cards, pity: Number(s.pity) || 0, daily: String(s.daily || ''), packs, packAt };
+  return { coins: Math.max(0, Math.floor(s.coins)), cards, holo, pity: Number(s.pity) || 0, daily: String(s.daily || ''), packs, packAt };
 }
 let state = fresh();
 try { state = clean(JSON.parse(localStorage.getItem(KEY))) || state; } catch {}
@@ -85,7 +89,7 @@ function el(tag, cls, text) {
   return e;
 }
 
-function card(l, { count, hidePos, tag = 'div', note } = {}) {
+function card(l, { count, hidePos, holo, tag = 'div', note } = {}) {
   const r = rarityOf(l);
   const c = el(tag, hidePos ? 'card' : `card r${r}`);
   const art = el('div', 'art', l.name.slice(0, 2));
@@ -98,6 +102,7 @@ function card(l, { count, hidePos, tag = 'div', note } = {}) {
   img.src = sources.shift();
   art.append(img);
   c.append(art, el('strong', '', l.name));
+  if (holo) { c.classList.add('holo'); c.append(el('span', 'holotag', 'HOLO')); }
   if (!hidePos) {
     c.append(el('b', 'r', rName(r)),
       el('small', '', `#${l.position} · ${l.points} pts`),
@@ -180,7 +185,9 @@ function pull(n, cost, free = false) {
     const dup = state.cards[l.id] > 0;
     state.cards[l.id] = (state.cards[l.id] || 0) + 1;
     if (dup) state.coins += RARITIES[r].dup;
-    out.push({ l, dup, copies: state.cards[l.id], up: false }); // salen boca abajo
+    const holo = Math.random() * 100 < HOLO_CHANCE;
+    if (holo) state.holo[l.id] = (state.holo[l.id] || 0) + 1;
+    out.push({ l, dup, holo, copies: state.cards[l.id], up: false }); // salen boca abajo
   }
   lastPull = out;
   showPull(); save(); album(); openPack(free);
@@ -196,7 +203,7 @@ function showPull() {
     img.src = 'demon.svg'; img.alt = '';
     back.append(img);
     const now = byId.get(item.l.id) || item.l;
-    const front = card(now, { tag: 'span', note: item.dup ? t('dup', item.copies, RARITIES[rarityOf(now)].dup) : t('isNew') });
+    const front = card(now, { tag: 'span', holo: item.holo, note: item.dup ? t('dup', item.copies, RARITIES[rarityOf(now)].dup) : t('isNew') });
     const inner = el('span', 'inner');
     inner.append(back, front);
     flip.append(inner);
@@ -369,14 +376,19 @@ function album() {
   const q = $('#search').value.trim().toLowerCase(), f = $('#filter').value;
   const list = mine
     .filter(l => l.name.toLowerCase().includes(q) &&
-      (f === '' || (f === 'dup' ? state.cards[l.id] > 1 : rarityOf(l) === +f)))
-    .sort((a, b) => a.position - b.position);
-  $('#owned').replaceChildren(...list.slice(0, shown).map(l => {
-    const c = card(l, { count: state.cards[l.id] });
+      (f === '' || (f === 'dup' ? state.cards[l.id] > 1 : f === 'holo' ? state.holo[l.id] > 0 : rarityOf(l) === +f)))
+    .sort((a, b) => a.position - b.position)
+    // la versión holo y la normal se muestran por separado
+    .flatMap(l => {
+      const holo = state.holo[l.id] || 0, normal = state.cards[l.id] - holo;
+      return [holo && { l, holo: true, n: holo }, normal && f !== 'holo' && { l, holo: false, n: normal }].filter(Boolean);
+    });
+  $('#owned').replaceChildren(...list.slice(0, shown).map(({ l, holo, n }) => {
+    const c = card(l, { count: n, holo });
     if (state.cards[l.id] > 1) {
       const b = el('button', 'tradeit', t('tradeIt'));
       b.type = 'button';
-      b.onclick = () => tradeCard(l.id);
+      b.onclick = () => tradeCard(holo ? `${l.id}|h` : l.id);
       c.append(b);
     }
     return c;
@@ -580,7 +592,7 @@ swipe($('#pull1'), () => pull(1, 100));
 $('#pull10').onclick = () => pull(10, 900);
 $('#daily').onclick = () => { if (state.daily < today()) { state.daily = today(); state.coins += 300; save(); toast('gotDaily'); } };
 $('#closeopen').onclick = () => $('#opening').close();
-$('#filter').append(new Option('', ''), new Option('', 'dup'), ...RARITIES.map((r, i) => new Option('', i)));
+$('#filter').append(new Option('', ''), new Option('', 'dup'), new Option('', 'holo'), ...RARITIES.map((r, i) => new Option('', i)));
 $('#search').oninput = $('#filter').onchange = () => { shown = 30; album(); };
 $('#more').onclick = () => { shown += 30; album(); };
 $('#export').onclick = () => { $('#savebox').value = JSON.stringify(state); $('#savebox').select(); };
@@ -599,11 +611,11 @@ function translate() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i]').forEach(e => e.textContent = t(e.dataset.i));
   document.querySelectorAll('[data-ph]').forEach(e => { e.placeholder = t(e.dataset.ph); e.setAttribute('aria-label', t(e.dataset.ph)); });
-  [...$('#filter').options].forEach(o => o.text = o.value === '' ? t('all') : o.value === 'dup' ? t('onlyDups') : rName(+o.value));
+  [...$('#filter').options].forEach(o => o.text = o.value === '' ? t('all') : o.value === 'dup' ? t('onlyDups') : o.value === 'holo' ? 'Holo' : rName(+o.value));
   $('#odds').replaceChildren(...RARITIES.map((r, i) => {
     const range = i === 0 ? t('range0') : i === RARITIES.length - 1 ? '#1' : `#${RARITIES[i + 1].max + 1}–${r.max}`;
     return el('li', '', `${rName(i)} (${range}): ${r.chance}%`);
-  }));
+  }), el('li', '', t('holoOdds', HOLO_CHANCE)));
   $('#lang').textContent = t('otherLang');
   themeLabel(); header(); showStatus(); showVs(); showPull(); draw(); online.render();
   if (levels.length) album();
