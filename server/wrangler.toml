@@ -1,0 +1,11 @@
+# Prototipo S0. NO es el servidor de producción.
+name = "demon-gacha-s0"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[vars]
+# Poner aquí el ID del proyecto de PRUEBAS. El de producción está bloqueado en el código.
+FIREBASE_PROJECT_ID = ""
+ALLOWED_ORIGIN = "http://localhost:8000"
+# SERVICE_ACCOUNT es un secreto (wrangler secret put SERVICE_ACCOUNT). Nunca en este archivo.

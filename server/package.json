@@ -1,0 +1,10 @@
+{
+  "name": "demon-gacha-s0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pools": "node scripts/build-pools.mjs",
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
+    "measure": "node scripts/measure.mjs"
+  }
+}
