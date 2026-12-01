@@ -14,8 +14,20 @@ Pruebas: 64/64 en navegador a 360 y 1280 px con Firebase simulado. Falta confirm
 
 Cambio de comportamiento: si no carga el SDK de Firebase, se pide reintentar en vez de jugar como invitado.
 
+## HOLO (publicado)
+Punto de retorno: rama `estable-pre-holo` (Fase 1 sin HOLO).
+
+- 5 % independiente por carta, tirado después de elegir rareza y carta. Rarezas y pity sin cambios.
+- Inventario: `cards[id]` total de copias, `holo[id]` cuántas son HOLO. Las cartas anteriores quedan normales.
+- Colección separada normal / HOLO, filtro Holo, etiqueta y efecto solo en HOLO.
+- Tradeos: se puede ofrecer una HOLO (`giveHolo`); la carta pedida siempre es una copia normal.
+- Reglas de Firestore sin cambios.
+
+Pruebas: 27/27 HOLO (2 millones de cartas) y 64/64 de la Fase 1, con Firebase simulado.
+Nota: una pestaña abierta con la versión anterior puede borrar las marcas HOLO al guardar; recargar tras publicar.
+Si se revierte HOLO, las marcas HOLO guardadas se pierden en cuanto la versión anterior guarde.
+
 ## Pendiente
-- HOLO 5 % (aprobado). Borrador en la rama `borrador-holo`; hay que rebasarlo sobre main y probar aceptar ofertas HOLO.
 - Servidor (Cloudflare Workers + Firestore): primero diseño técnico, sin implementar.
 - Resto de fases según el diagnóstico.
 

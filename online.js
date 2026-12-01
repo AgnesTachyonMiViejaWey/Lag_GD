@@ -54,6 +54,20 @@ function scheduleSave() {
   render();
 }
 
+// Una carta se identifica como "id" (normal) o "id|h" (holo)
+const keyOf = trade => trade.giveHolo ? `${trade.give}|h` : trade.give;
+const normals = id => (state.cards[id] || 0) - (state.holo[id] || 0);
+function move(cards, holo, delta) {
+  for (const [key, n] of Object.entries(delta)) {
+    const [id, h] = key.split('|');
+    cards[id] = (cards[id] || 0) + n;
+    if (h) holo[id] = (holo[id] || 0) + n;
+  }
+}
+function tidy(...maps) {
+  for (const map of maps) for (const id of Object.keys(map)) if (map[id] <= 0) delete map[id];
+}
+
 /* Cambia una oferta y mis cartas en una sola transacción.
    plan(trade) devuelve { delta: {cardId: +-n}, trade: campos a guardar } */
 async function swap(tradeRef, plan) {
@@ -66,23 +80,24 @@ async function swap(tradeRef, plan) {
     const trade = (await tx.get(tradeRef)).data();
     if (!me || me.rev !== rev) { remote = me; return; }
     const { delta, write, create } = plan(trade);
-    const cards = { ...me.cards };
-    for (const [id, n] of Object.entries(delta)) {
-      cards[id] = (cards[id] || 0) + n;
-      if (cards[id] < 0) throw new Error('noCard');
-      if (!cards[id]) delete cards[id];
+    const cards = { ...me.cards }, holo = { ...me.holo };
+    // una versión vieja abierta podría dejar más holo que copias: se ajusta antes de validar
+    for (const id of Object.keys(holo)) holo[id] = Math.min(holo[id], cards[id] || 0);
+    move(cards, holo, delta);
+    for (const key of Object.keys(delta)) {
+      const id = key.split('|')[0], h = holo[id] || 0;
+      if (h < 0 || (cards[id] || 0) - h < 0) throw new Error('noCard');
     }
-    tx.set(ref, { ...me, cards, rev: rev + 1 });
+    tidy(cards, holo);
+    tx.set(ref, { ...me, cards, holo, rev: rev + 1 });
     if (create) tx.set(tradeRef, write); else tx.update(tradeRef, write);
     applied = delta;
   });
   if (remote) { adopt(remote); throw new Error('conflict'); }
   rev++;
   // aplicar solo la diferencia: puede haber monedas o cartas ganadas mientras tanto
-  for (const [id, n] of Object.entries(applied)) {
-    state.cards[id] = (state.cards[id] || 0) + n;
-    if (state.cards[id] <= 0) delete state.cards[id];
-  }
+  move(state.cards, state.holo, applied);
+  tidy(state.cards, state.holo);
   header(); album();
 }
 function act(job, message = ['done']) {
@@ -93,23 +108,24 @@ function act(job, message = ['done']) {
 
 const name = id => { const l = byId.get(id); return l ? `${l.name} (#${l.position})` : '?'; };
 const label = l => `${l.name} #${l.position}`;
+const given = o => name(o.give) + (o.giveHolo ? ' HOLO' : '');
 
 function offer() {
-  const give = $('#give').value;
+  const key = $('#give').value, [give, h] = key.split('|');
   const want = levels.find(l => label(l) === $('#want').value);
-  if (!give || !want || want.id === give) return say('pickBoth');
+  if (!give || !want || (want.id === give && !h)) return say('pickBoth');
   const ref = fb.doc(fb.collection(db, 'trades'));
-  const data = { owner: user.uid, ownerName: (user.displayName || '???').slice(0, 40), give, want: want.id, status: 'open', created: Date.now() };
-  act(() => swap(ref, () => ({ delta: { [give]: -1 }, write: data, create: true })));
+  const data = { owner: user.uid, ownerName: (user.displayName || '???').slice(0, 40), give, giveHolo: Boolean(h), want: want.id, status: 'open', created: Date.now() };
+  act(() => swap(ref, () => ({ delta: { [key]: -1 }, write: data, create: true })));
 }
 const cancel = o => act(() => swap(fb.doc(db, 'trades', o.id), d => {
   if (d?.status !== 'open') throw new Error('gone');
-  return { delta: { [d.give]: 1 }, write: { status: 'cancelled' } };
+  return { delta: { [keyOf(d)]: 1 }, write: { status: 'cancelled' } };
 }));
 const accept = o => act(() => swap(fb.doc(db, 'trades', o.id), d => {
   if (d?.status !== 'open' || d.owner === user.uid) throw new Error('gone');
   return {
-    delta: { [d.want]: -1, [d.give]: 1 },
+    delta: { [d.want]: -1, [keyOf(d)]: 1 }, // siempre se entrega una copia normal
     write: { status: 'done', taker: user.uid, takerName: (user.displayName || '???').slice(0, 40) },
   };
 }));
@@ -160,13 +176,16 @@ function render() {
   $('#give').replaceChildren(...Object.entries(state.cards)
     .map(([id, n]) => [byId.get(id), n]).filter(([l]) => l)
     .sort((a, b) => (b[1] > 1) - (a[1] > 1) || a[0].position - b[0].position) // repetidas primero
-    .map(([l, n]) => new Option(`${label(l)} ×${n}`, l.id)));
-  if (state.cards[chosen]) $('#give').value = chosen;
+    .flatMap(([l]) => {
+      const n = normals(l.id), h = state.holo[l.id] || 0;
+      return [n > 0 && new Option(`${label(l)} ×${n}`, l.id), h > 0 && new Option(`${label(l)} HOLO ×${h}`, `${l.id}|h`)].filter(Boolean);
+    }));
+  if ([...$('#give').options].some(o => o.value === chosen)) $('#give').value = chosen;
   $('#offer').disabled = busy;
   const known = o => byId.has(o.give) && byId.has(o.want);
-  list('#mytrades', mine.filter(known).map(o => row(o, t('youLine', name(o.give), name(o.want)), 'cancel', cancel)));
+  list('#mytrades', mine.filter(known).map(o => row(o, t('youLine', given(o), name(o.want)), 'cancel', cancel)));
   list('#market', market.filter(o => known(o) && o.owner !== user.uid)
-    .map(o => row(o, t('offerLine', o.ownerName, name(o.give), name(o.want)), 'accept', accept, !state.cards[o.want])));
+    .map(o => row(o, t('offerLine', o.ownerName, given(o), name(o.want)), 'accept', accept, normals(o.want) < 1)));
 }
 
 /* ---------- Códigos de monedas y sobres ---------- */

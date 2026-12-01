@@ -20,7 +20,7 @@ Sobres gratis: 1 cada 10 minutos, hasta 10 acumulados.
 | Rara | 201–600 | 24% |
 | Común | 601+ y Legacy | 66% |
 
-Todas las cartas tienen efecto holo, más fuerte según la rareza. Legendaria garantizada cada 60 cartas.
+Cualquier carta, de cualquier rareza, tiene un 5% de salir en versión holo. Legendaria garantizada cada 60 cartas.
 
 ## Reglas
 `divertirse :)`
